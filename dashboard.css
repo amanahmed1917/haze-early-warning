@@ -22,3 +22,6 @@ main, .page-columns { overflow-x: hidden; }
 form, .observablehq input[type=range] { max-width: 100%; }
 .observablehq svg { max-width: 100%; height: auto; }
 @media (max-width: 500px) { .kpi { flex-basis: 45%; } .kv { font-size: 1.15rem; } }
+
+/* Controls in Slate & Teal */
+input[type=range], input[type=checkbox], input[type=radio] { accent-color: #0f766e; }
