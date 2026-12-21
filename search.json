@@ -1,0 +1,205 @@
+[
+  {
+    "objectID": "dashboard.html",
+    "href": "dashboard.html",
+    "title": "Haze planning dashboard",
+    "section": "",
+    "text": "V = D.V\nTEAL = \"#0f766e\"; SLATE = \"#1f2937\"; COAL = \"#374151\"; GREY = \"#9ca3af\"; LIGHT = \"#d1d5db\"; AMBER = \"#b45309\"\nfmt3 = x =&gt; x.toFixed(3)\nhtml`&lt;div class=\"topstrip\"&gt;\n  &lt;div class=\"answer-line\"&gt;A &lt;b&gt;planning aid, not a cancel rule&lt;/b&gt;: the forecast ranks haze seasons well but cannot pick the bad days inside a season.&lt;/div&gt;\n  &lt;div class=\"chips\"&gt;\n    &lt;span class=\"chip\"&gt;${V.onsets_total} episode onsets to test on&lt;/span&gt;\n    &lt;span class=\"chip\"&gt;${V.episodes} episodes, not ${V.exceed_days} independent events&lt;/span&gt;\n    &lt;span class=\"chip warn\"&gt;cost ratio r is hypothetical&lt;/span&gt;\n  &lt;/div&gt;\n&lt;/div&gt;`"
+  },
+  {
+    "objectID": "dashboard.html#a.-planning-explorer",
+    "href": "dashboard.html#a.-planning-explorer",
+    "title": "Haze planning dashboard",
+    "section": "A. Planning explorer",
+    "text": "A. Planning explorer\n\nMONTHS = [\"January\",\"February\",\"March\",\"April\",\"May\",\"June\",\"July\",\"August\",\"September\",\"October\",\"November\",\"December\"]\nviewof month = Inputs.select(MONTHS.map((m, i) =&gt; i + 1), {label: \"Month\", value: 9, format: i =&gt; MONTHS[i - 1]})\nviewof thr = Inputs.range([50, 300], {label: \"PSI above\", step: 10, value: 100})\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ndays = D.daily.date.map((d, i) =&gt; ({date: d, year: +d.slice(0, 4), month: +d.slice(5, 7),\n                                     psi: D.daily.psi[i], fires: D.daily.fires[i]}))\nYEARS = Array.from(new Set(days.map(d =&gt; d.year)))\nbyYear = YEARS.map(y =&gt; {\n  const m = days.filter(d =&gt; d.year === y && d.month === month)\n  if (m.length === 0) return {year: y, n: 0, share: null, any: null, fires: null, fireMissing: null}  // no coverage: blank\n  const above = m.filter(d =&gt; d.psi &gt; thr).length\n  const obs = m.filter(d =&gt; d.fires !== null)\n  return {year: y, n: m.length, above, share: above / m.length, any: above &gt; 0,\n          fires: obs.length ? obs.reduce((a, d) =&gt; a + d.fires, 0) / obs.length : null,\n          fireMissing: m.length - obs.length}\n})\ncovered = byYear.filter(d =&gt; d.n &gt; 0)\nallDays = covered.reduce((a, d) =&gt; a + d.n, 0)\nallAbove = covered.reduce((a, d) =&gt; a + d.above, 0)\nhtml`&lt;div class=\"kpis\"&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${allDays ? (100 * allAbove / allDays).toFixed(1) : \"–\"}%&lt;/div&gt;\n    &lt;div class=\"kl\"&gt;of ${MONTHS[month - 1]} days had PSI above ${thr}&lt;br&gt;(${allAbove} of ${allDays} days)&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${covered.filter(d =&gt; d.any).length} of ${covered.length}&lt;/div&gt;\n    &lt;div class=\"kl\"&gt;years had at least one such day&lt;/div&gt;&lt;/div&gt;\n&lt;/div&gt;`\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nPlot.plot({\n  width, height: 190, marginLeft: width &lt; 500 ? 4 : 92, marginRight: 4, marginBottom: 36,\n  x: {type: \"band\", domain: YEARS, label: null, tickFormat: d =&gt; width &lt; 500 ? `'${String(d).slice(2)}` : String(d)},\n  y: {domain: [\"Days above\", \"Mean fires/day\"], label: null, axis: width &lt; 500 ? null : \"left\"},\n  color: {type: \"linear\", domain: [0, 1], range: [\"#f0fdfa\", TEAL]},\n  marks: [\n    // blank (no coverage) cells: hatched outline, never a zero-coloured cell\n    Plot.cell(byYear.filter(d =&gt; d.n === 0), {x: \"year\", y: () =&gt; \"Days above\", fill: \"white\", stroke: LIGHT, strokeDasharray: \"3,3\", inset: 2}),\n    Plot.cell(byYear.filter(d =&gt; d.n &gt; 0), {x: \"year\", y: () =&gt; \"Days above\", fill: \"share\", stroke: LIGHT, inset: 2,\n      title: d =&gt; `${d.year}: ${d.above} of ${d.n} days above ${thr}`}),\n    Plot.text(byYear.filter(d =&gt; d.n &gt; 0), {x: \"year\", y: () =&gt; \"Days above\", text: d =&gt; d.above,\n      fill: d =&gt; d.share &gt; 0.5 ? \"white\" : SLATE, fontSize: width &lt; 500 ? 9 : 12}),\n    Plot.cell(byYear.filter(d =&gt; d.fires === null), {x: \"year\", y: () =&gt; \"Mean fires/day\", fill: \"white\", stroke: LIGHT, strokeDasharray: \"3,3\", inset: 2}),\n    Plot.cell(byYear.filter(d =&gt; d.fires !== null), {x: \"year\", y: () =&gt; \"Mean fires/day\", fill: \"#f3f4f6\", stroke: LIGHT, inset: 2,\n      title: d =&gt; `${d.year}: mean ${Math.round(d.fires)} fire detections/day; ${d.fireMissing} unobserved day(s) left out`}),\n    Plot.text(byYear.filter(d =&gt; d.fires !== null), {x: \"year\", y: () =&gt; \"Mean fires/day\",\n      text: d =&gt; d.fires &gt;= 1000 ? `${(d.fires / 1000).toFixed(1)}k` : Math.round(d.fires), fill: COAL, fontSize: width &lt; 500 ? 8 : 11})\n  ]\n})\n\n\n\n\n\n\n\nHow to read this: pick a month and a PSI level. The top row counts days above the level; the bottom row is mean fire detections a day. Each column is a year; the top number is the days in that month above the level (darker = a larger share of the month). Dashed empty cells mean no data for that month, not zero.\n\n\nSource: NEA via data.gov.sg (PSI), NASA FIRMS VIIRS (fire detections), data/haze_daily.csv. Record starts April 2014 and ends 27 October 2026.\n\n\nCaveat: unobserved fire days are left out, never counted as zero. 2026 fire counts come from a different satellite product after 1 July and are not directly comparable with earlier years."
+  },
+  {
+    "objectID": "dashboard.html#b.-what-would-an-automatic-cancel-rule-cost",
+    "href": "dashboard.html#b.-what-would-an-automatic-cancel-rule-cost",
+    "title": "Haze planning dashboard",
+    "section": "B. What would an automatic cancel rule cost?",
+    "text": "B. What would an automatic cancel rule cost?\n\nviewof r = Inputs.range([1, 200], {label: \"Cost ratio r (hypothetical)\", value: 20, step: 1, transform: Math.log})\n\n\n\n\n\n\n\nP = D.preds.p.map((p, i) =&gt; ({p, y: D.preds.y[i], onset: D.preds.onset[i], cont: D.preds.cont[i]}))\nYEARS_POOLED = V.pooled_days / 365.25        // derived: years of predictions\nYEARS_ONSET = V.onset_subset_days / 365.25   // derived: years in the onset subset\nrule = rr =&gt; {\n  const t = 1 / (1 + rr)\n  const flagged = P.filter(d =&gt; d.p &gt; t)\n  const onsetSet = P.filter(d =&gt; !d.cont)\n  const onsetFlagged = onsetSet.filter(d =&gt; d.p &gt; t)\n  return {t, flagged: flagged.length, falseAlarms: flagged.filter(d =&gt; d.y === 0).length,\n          caught: onsetFlagged.filter(d =&gt; d.onset).length, onsetFlagged: onsetFlagged.length}\n}\ncur = rule(r)\n// Build-time numbers are asserted in make_dashboard_data.py; the page re-checks itself here.\nselfCheck = Object.entries(D.log_check).every(([rr, L]) =&gt; {\n  const g = rule(+rr)\n  return g.onsetFlagged === L.onset_flagged && g.caught === L.onsets_caught &&\n         g.flagged === L.pooled_flagged && g.falseAlarms === L.pooled_false_alarms\n})\nhtml`&lt;div class=\"kpis\"&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${cur.t.toFixed(3)}&lt;/div&gt;&lt;div class=\"kl\"&gt;cancel when probability is above 1/(1+r)&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${cur.flagged}&lt;/div&gt;&lt;div class=\"kl\"&gt;days flagged (all ${V.pooled_days.toLocaleString()} days)&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${(cur.flagged / YEARS_POOLED).toFixed(1)}&lt;/div&gt;&lt;div class=\"kl\"&gt;flagged days per year &lt;i&gt;(derived)&lt;/i&gt;&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${cur.caught} of ${V.onsets_total}&lt;/div&gt;&lt;div class=\"kl\"&gt;episode onsets caught&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${cur.falseAlarms}&lt;/div&gt;&lt;div class=\"kl\"&gt;false alarms (flagged, no haze)&lt;/div&gt;&lt;/div&gt;\n&lt;/div&gt;\n&lt;div class=\"check ${selfCheck ? \"ok\" : \"bad\"}\"&gt;${selfCheck ? \"✓ Counts at r = 5, 10, 20, 50, 100 match the run log (08_step8.txt).\" : \"⚠ Counts do NOT match the run log.\"}&lt;/div&gt;`\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ncurve = d3.range(0, 101).map(i =&gt; Math.exp(Math.log(1) + i / 100 * Math.log(200)))\n  .map(rr =&gt; ({r: rr, ...rule(rr), perYear: rule(rr).onsetFlagged / YEARS_ONSET}))\nPlot.plot({\n  width, height: 300, marginLeft: 48,\n  x: {type: \"log\", label: \"Cancelled days per year, onset subset (derived) →\", domain: [0.3, 120], ticks: [0.5, 1, 2, 5, 10, 20, 50, 100], tickFormat: \"~g\"},\n  y: {label: `↑ Onsets caught (of ${V.onsets_total})`, domain: [0, V.onsets_total], ticks: V.onsets_total},\n  marks: [\n    Plot.ruleY([V.onsets_total], {stroke: COAL, strokeDasharray: \"4,3\"}),\n    Plot.line(curve.filter(d =&gt; d.perYear &gt; 0), {x: \"perYear\", y: \"caught\", stroke: GREY, strokeWidth: 2, curve: \"step-after\"}),\n    Plot.dot([{...cur, perYear: cur.onsetFlagged / YEARS_ONSET}].filter(d =&gt; d.perYear &gt; 0),\n      {x: \"perYear\", y: \"caught\", r: 7, fill: TEAL, stroke: \"white\", strokeWidth: 2}),\n    Plot.text([{...cur, perYear: cur.onsetFlagged / YEARS_ONSET}].filter(d =&gt; d.perYear &gt; 0),\n      {x: \"perYear\", y: \"caught\", text: d =&gt; `r = ${Math.round(r)}`, dx: 10, dy: -10, textAnchor: \"start\", fill: SLATE, fontWeight: \"bold\"})\n  ]\n})\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nHow to read this: r is how many cancelled days you would trade to avoid one missed haze day. Slide it right and the rule cancels more often; the dot shows how few episode onsets that buys.\n\n\nSource: rolling-origin predictions 2016 to 2025 (data/predictions_h2.parquet), computed in your browser; checked against analysis/audit/runlogs/08_step8.txt.\n\n\nCaveat: r is hypothetical, a value judgement, not data. Only  onsets exist to test on, and a post-hoc audit found  of them were ozone, not smoke."
+  },
+  {
+    "objectID": "dashboard.html#c.-2026-replay",
+    "href": "dashboard.html#c.-2026-replay",
+    "title": "Haze planning dashboard",
+    "section": "C. 2026 replay",
+    "text": "C. 2026 replay\n\nR = D.replay.target.map((t, i) =&gt; ({date: new Date(t), target: t, issue: D.replay.issue[i],\n     model: D.replay.p_model[i], strong: D.replay.p_strong[i], clim: D.replay.p_clim[i],\n     y: D.replay.y[i], sealed: D.replay.sealed[i]}))\nviewof k = Inputs.range([0, R.length - 1], {label: \"Day\", step: 1, value: 0})\nviewof playing = Inputs.toggle({label: \"Play\"})\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// Play button: steps the day slider forward every 0.4 s while on.\n{\n  if (!playing) { yield html`&lt;span&gt;&lt;/span&gt;`; return }\n  const input = viewof k\n  while (true) {\n    await Promises.delay(400)\n    input.value = (input.value + 1) % R.length\n    input.dispatchEvent(new Event(\"input\", {bubbles: true}))\n    yield html`&lt;span class=\"source\"&gt;Playing…&lt;/span&gt;`\n  }\n}\n\n\n\n\n\n\n\nsel = R[k]\nthrR = 1 / (1 + r)\nhtml`&lt;div class=\"kpis\"&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${sel.target}&lt;/div&gt;&lt;div class=\"kl\"&gt;forecast for this day (issued ${sel.issue})&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${fmt3(sel.model)}&lt;/div&gt;&lt;div class=\"kl\"&gt;model probability&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${fmt3(sel.strong)}&lt;/div&gt;&lt;div class=\"kl\"&gt;strong persistence&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${fmt3(sel.clim)}&lt;/div&gt;&lt;div class=\"kl\"&gt;climatology&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv\"&gt;${sel.y ? \"PSI &gt; 100\" : \"below 100\"}&lt;/div&gt;&lt;div class=\"kl\"&gt;what actually happened&lt;/div&gt;&lt;/div&gt;\n  &lt;div class=\"kpi\"&gt;&lt;div class=\"kv ${sel.model &gt; thrR ? \"warnv\" : \"\"}\"&gt;${sel.model &gt; thrR ? \"Cancel\" : \"Go ahead\"}&lt;/div&gt;&lt;div class=\"kl\"&gt;rule's call at r = ${Math.round(r)} (set in part B)&lt;/div&gt;&lt;/div&gt;\n&lt;/div&gt;`\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nPlot.plot({\n  width, height: 340, marginLeft: 44,\n  x: {type: \"utc\", label: null},\n  y: {label: \"↑ Probability PSI &gt; 100 two days ahead\", domain: [0, 1]},\n  color: {legend: true, domain: [\"Model\", \"Strong persistence\", \"Climatology\"], range: [TEAL, GREY, COAL]},\n  marks: [\n    Plot.ruleX(R.filter(d =&gt; d.y === 1), {x: \"date\", stroke: \"#fde68a\", strokeWidth: width &lt; 500 ? 3 : 6}),\n    Plot.ruleY([thrR], {stroke: COAL, strokeDasharray: \"4,3\"}),\n    Plot.line(R, {x: \"date\", y: \"clim\", stroke: COAL, strokeWidth: 1.5, strokeDasharray: \"2,3\"}),\n    Plot.line(R, {x: \"date\", y: \"strong\", stroke: GREY, strokeWidth: 1.8}),\n    Plot.line(R, {x: \"date\", y: \"model\", stroke: TEAL, strokeWidth: 2.5}),\n    Plot.ruleX(R.filter(d =&gt; d.model &gt; thrR), {x: \"date\", y1: 0, y2: 0.04, stroke: TEAL, strokeWidth: 3}),\n    Plot.ruleX([sel], {x: \"date\", stroke: SLATE, strokeWidth: 1}),\n    Plot.dot([sel], {x: \"date\", y: \"model\", r: 6, fill: TEAL, stroke: \"white\", strokeWidth: 2}),\n    Plot.ruleX([new Date(\"2026-10-01\")], {stroke: GREY, strokeDasharray: \"2,2\"}),\n    Plot.text([new Date(\"2026-10-01\")], {x: d =&gt; d, y: 0.97, text: () =&gt; \"sealed holdout ends\", textAnchor: \"end\", dx: -4, fill: COAL, fontSize: width &lt; 500 ? 8 : 11})\n  ]\n})\n\n\n\n\n\n\n\nHow to read this: move the day slider (or press Play). Yellow bands are days that actually went above PSI 100; small teal ticks at the bottom are days the rule would cancel at the r chosen in part B.\n\n\nSource: data/october_predictions_h2.parquet (sealed holdout to 30 September, then the October extension). Dates are the day being forecast.\n\n\nhtml`&lt;div class=\"caveat-box\"&gt;Every holdout event falls after the 1 July fire-product switch, and within September the model's AUC is ${fmt3(V.auc_sep_model)} against climatology's ${fmt3(V.auc_sep_clim)}, so flagging all ${V.sep_flagged_r20} September days is the rule failing to discriminate, not succeeding.&lt;/div&gt;`\n\n\n\n\n\n\n\nAll numbers on this page are computed from files in data/ (built by make_dashboard_data.py, checked by make_numbers.py). Counts:  onsets,  episodes, not  independent events."
+  },
+  {
+    "objectID": "report.html",
+    "href": "report.html",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "",
+    "text": "A two-day forecast tested on data from April 2014 to October 2026, including a sealed 2026 season."
+  },
+  {
+    "objectID": "report.html#the-answer-in-four-points",
+    "href": "report.html#the-answer-in-four-points",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "The answer in four points",
+    "text": "The answer in four points\n\nThe risk is seasonal and predictable. PM2.5 and Indonesian fire counts both peak in September. A school can plan for a risky September months ahead.\nFires do drive the haze, with a short delay. PM2.5 correlates most strongly with Sumatran fire counts on the same day and with Kalimantan counts one day earlier (ccf_results.npy, after prewhitening). Wind from Sumatra raises PM2.5 only once fires pass about 16 a day (95% interval 7 to 29).\nTwo days ahead, the model is no better than today’s air quality. Its AUC is 0.871, against 0.883 for a simple model that only knows today’s PM2.5.\nAs a cancel rule it does not pay. 69 flagged days across 3,348 days (about 9.2 years) to catch 2 of 8 onsets: 34.5 days per onset, 7.5 a year (derived). Applied to every day, the rule raises 80 alerts, about 8.7 a year (derived)."
+  },
+  {
+    "objectID": "report.html#why-it-matters",
+    "href": "report.html#why-it-matters",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "Why it matters",
+    "text": "Why it matters\nWhen the Pollutant Standards Index (PSI) goes above 100, air is in the “unhealthy” band and schools cut back outdoor activity. A warning two days ahead would let a school move a sports day or a field trip in time. This project asks whether such a warning can be made from data that is free and public."
+  },
+  {
+    "objectID": "report.html#the-data",
+    "href": "report.html#the-data",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "The data",
+    "text": "The data\nThe record runs from 1 April 2014 to 30 September 2026: 4,566 days (4,593 with an October 2026 extension). Each day has Singapore’s air quality from NEA, satellite fire detections over Sumatra and Kalimantan from NASA FIRMS, and weather from the ERA5 reanalysis.\nOn 91 of those days the PSI went above 100. But they came in clusters: they form only 17 episodes. So the honest sample size for “a haze event” is 17, not 91."
+  },
+  {
+    "objectID": "report.html#what-drives-the-haze",
+    "href": "report.html#what-drives-the-haze",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "What drives the haze",
+    "text": "What drives the haze\nA shared seasonal peak is not evidence on its own: anything that rises in September will look related.\n\nSo we removed each series’ own day-to-day persistence (prewhitening) and asked at which delay fires and PM2.5 still move together. Sumatra, the closer source, lines up on the same day; Kalimantan one day later.\n\nWind matters only when there is smoke to carry. With few fires, wind from Sumatra brings cleaner air; past about 16 fires a day it brings smoke. The crossover is real but its exact location is uncertain, so the interval is shown."
+  },
+  {
+    "objectID": "report.html#can-we-forecast-two-days-ahead",
+    "href": "report.html#can-we-forecast-two-days-ahead",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "Can we forecast two days ahead?",
+    "text": "Can we forecast two days ahead?\nWe trained a forecasting model one year at a time (always predicting a year it had not seen) and compared it with two simple benchmarks: the calendar alone, and today’s air quality alone.\n\nThe model’s pooled score of 0.871 is also flattering: scoring each year separately and averaging gives 0.692. Most of what the model knows is “is there haze today?”, which the simple benchmark already knows."
+  },
+  {
+    "objectID": "report.html#would-an-automatic-cancel-rule-work",
+    "href": "report.html#would-an-automatic-cancel-rule-work",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "Would an automatic cancel rule work?",
+    "text": "Would an automatic cancel rule work?\nA rule needs a trade-off: how many cancelled days would you accept to avoid one missed haze day? We call that ratio r. r is hypothetical: it is a school’s value judgement, not something the data can tell us. The rule cancels when the forecast probability is above 1/(1 + r).\n\n69 flagged days across 3,348 days (about 9.2 years) to catch 2 of 8 onsets: 34.5 days per onset, 7.5 a year (derived). Applied to every day, the rule raises 80 alerts, about 8.7 a year (derived).\nThe question that matters to a school is the first day of an episode (the onset): later days are obvious from today’s air. There were only 8 testable onsets, and a post-hoc audit found that 4 of them were not smoke at all.\n\n4 of 8 onsets were ozone-driven, not smoke: found in a post-hoc audit, rule: no region’s PM2.5 reached 40 µg/m³. On the 4 real haze onsets the model’s AUC is 0.971 (strong persistence 0.942), but 4 events are far too few to rely on."
+  },
+  {
+    "objectID": "report.html#the-sealed-2026-test",
+    "href": "report.html#the-sealed-2026-test",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "The sealed 2026 test",
+    "text": "The sealed 2026 test\nThe 2026 season was locked away before any model was built and opened once. It held 239 scored days and 15 haze days, all in September.\n\nOver the year, the model looks excellent (AUC 0.962). But the calendar-only baseline scores higher across 2026: 0.976, above the model’s 0.962, because “September is risky” was all it took. Inside September, where a school actually has to decide, no method could tell the bad days from the others:\n\nThe rule flagged all 28 of 28 September forecasts at r = 20. That is not success: a rule that never says go ahead is not telling days apart.\n\nCaveat on 2026 fire data. From 1 July 2026 the fire data comes from NASA’s near-real-time product, filtered with a static mask instead of NASA’s own type flag. Every 2026 holdout event falls after that switch, so its effect cannot be tested. See data/DATA_DICTIONARY.md."
+  },
+  {
+    "objectID": "report.html#what-to-tell-a-school",
+    "href": "report.html#what-to-tell-a-school",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "What to tell a school",
+    "text": "What to tell a school\n\nPlan for September. The seasonal risk is real and visible months ahead; build slack into September outdoor plans.\nWatch the probability, don’t automate the decision. A rising probability is a reason to prepare a fallback, not to cancel automatically.\nToday’s air is most of the signal. For the next two days, today’s PSI is nearly as informative as the full model.\n\n\nLimits\n\nOnly 17 episodes and 8 testable onsets in training: small samples for any claim about onsets.\nPSI above 100 can be driven by ozone, which a fire-and-wind model cannot predict.\nOne sealed season (2026) is one season.\nThe cost ratio r is hypothetical throughout.\n\nAn interactive dashboard (planning explorer, cost-ratio slider and a 2026 replay) accompanies this report."
+  },
+  {
+    "objectID": "report.html#a.-the-regression-what-drives-pm2.5",
+    "href": "report.html#a.-the-regression-what-drives-pm2.5",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "A. The regression: what drives PM2.5?",
+    "text": "A. The regression: what drives PM2.5?\nWhat it is. A linear regression predicts the log of daily PM2.5 from fire counts in Sumatra and Kalimantan, wind alignment toward Singapore (and its interaction with fires), local rain, wind speed, boundary-layer height, the seasonal cycle and the El Niño index. The specification was written down before fitting.\nWhat it found. It explains 48.4% of the day-to-day variation (R² = 0.4843, n = 3,998 training days).\nWhy the standard errors are adjusted. Today’s PM2.5 is strongly tied to yesterday’s, so the days are not independent. Ordinary standard errors would overstate certainty. We use HAC (heteroskedasticity- and autocorrelation-consistent) errors, which are on average 1.77 times wider than the naive ones (03_step6a.txt:85).\nThe crossover. The effect of wind alignment is a + b × fires. Setting it to zero gives the fire level where wind switches from cleaning to polluting: about 15.8 fires a day, with a block-bootstrap 95% interval of 7.4 to 28.7 (14_a3.txt:28). “Fires a day” here is a two-day average on the log scale."
+  },
+  {
+    "objectID": "report.html#b.-the-forecasting-model-will-psi-exceed-100-in-two-days",
+    "href": "report.html#b.-the-forecasting-model-will-psi-exceed-100-in-two-days",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "B. The forecasting model: will PSI exceed 100 in two days?",
+    "text": "B. The forecasting model: will PSI exceed 100 in two days?\nWhat it is. A logistic regression gives a probability between 0 and 1. A penalty (L1, “lasso”) drops predictors that do not help, chosen afresh inside every training window.\nHow it was tested. Rolling origin: train on all years before year Y, predict year Y, move forward one year. The model never sees the year it is scored on. The 2026 season was sealed and opened once at the end.\nHow it is scored. AUC is the chance that a randomly chosen haze day gets a higher probability than a randomly chosen clear day: 0.5 is a coin toss, 1 is perfect ranking.\n\n\n\n\n\n\n\n\nTwo days ahead, training years 2016–2025\nAUC\nSource\n\n\n\n\nModel (pooled over years)\n0.871\n04_step6b.txt:61\n\n\nModel (mean of yearly scores, 6 scorable years)\n0.692\n16_a5.txt:24\n\n\nStrong persistence (today’s PM2.5 and exceedance only)\n0.883\n06_pre_step8.txt:28\n\n\nSeasonal climatology (calendar only)\n0.820\n04_step6b.txt:63\n\n\nPlain persistence (rate of tomorrow-given-today)\n0.670\n04_step6b.txt:62\n\n\n\n\n\n\nSealed 2026 holdout\nWhole year\nInside September\n\n\n\n\nModel\n0.962\n0.462\n\n\nStrong persistence\n0.954\n0.441\n\n\nClimatology\n0.976\n0.579\n\n\nWeak persistence\n0.684\nnot reported\n\n\n\nThe decision rule. Cancel when probability &gt; 1/(1 + r). Counts for each r are asserted against 08_step8.txt:40 when the charts are drawn."
+  },
+  {
+    "objectID": "report.html#c.-bayesian-models-not-re-run-here",
+    "href": "report.html#c.-bayesian-models-not-re-run-here",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "C. Bayesian models (not re-run here)",
+    "text": "C. Bayesian models (not re-run here)\nThe original project also fitted three Bayesian models in PyMC. They take 30 to 40 minutes, so this repository reports their logged results rather than re-running them.\nWhat “Bayesian” adds, plainly. Instead of one best estimate, each quantity gets a full distribution of plausible values. That lets us say things like “the probability that the Sumatran fire effect is positive is 0.990”, which ordinary regression cannot.\n\n\n\n\n\n\n\n\nResult\nValue\nSource\n\n\n\n\nCredible intervals vs confidence intervals (width)\n0.85×\n07_step7.txt:43\n\n\nP(Sumatran fire effect &gt; 0)\n0.990\n07_step7.txt:54\n\n\nP(fires × wind effect &gt; 0)\n0.981\n07_step7.txt:57\n\n\nP(Kalimantan fire effect &gt; 0)\n0.964\n07_step7.txt:55\n\n\nLongest haze run: observed vs model-simulated mean\n16 vs 12.4 days\n07_step7.txt:73\n\n\nBetween-region spread of baselines (SD, log-odds)\n0.37\n07_step7.txt:151\n\n\nFire effect by region: west / south / east / central / north\n0.945 / 0.931 / 0.876 / 0.8 / 0.769\n07_step7.txt:164\n\n\nP(west responds more to Sumatran fires than north)\n0.814\n07_step7.txt:167\n\n\nSmoke-regime PM2.5 vs baseline regime\n2.15×\n07_step7.txt:188\n\n\nMean P(smoke regime) in the busiest fire quartile\n0.399\n07_step7.txt:194\n\n\n\nPartial pooling, plainly. Singapore’s five regions each have few haze days. Fitting each separately gives wild answers; fitting one national model hides real differences. Partial pooling estimates each region while letting it borrow strength from the others, and estimates how much to borrow.\nRegimes, plainly. A two-regime model assumes most days are “normal air” and some are “smoke air”, and estimates which is which:"
+  },
+  {
+    "objectID": "report.html#d.-how-every-number-here-was-checked",
+    "href": "report.html#d.-how-every-number-here-was-checked",
+    "title": "Can Singapore schools get useful advance warning of haze?",
+    "section": "D. How every number here was checked",
+    "text": "D. How every number here was checked\nEvery figure on this page is read from data/headline_numbers.json. The script make_numbers.py finds each number on a line of the final run logs (analysis/audit/runlogs/), checks it against the claim, and recomputes it from the data files where possible. A number is used only if it passes. Figures marked derived are arithmetic on logged numbers, with the formula and inputs recorded."
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Haze early warning for Singapore schools",
+    "section": "",
+    "text": "Can schools get useful advance warning of unhealthy haze? Yes for the season, no for the day. The forecast works as a probability-based planning aid, not an automatic cancel rule: it ranked the 2026 season well (AUC 0.962), but inside September it could not tell bad days from good ones (AUC 0.462)."
+  },
+  {
+    "objectID": "index.html#read-more",
+    "href": "index.html#read-more",
+    "title": "Haze early warning for Singapore schools",
+    "section": "Read more",
+    "text": "Read more\n\nReport: the full answer in plain English, with methods in the appendix.\nSlides: the story in 10 slides (PDF).\nDashboard: explore the seasons, the cost trade-off and the 2026 replay yourself.\nCode and data: the GitHub repository; every number is checked against the run logs by make_numbers.py."
+  },
+  {
+    "objectID": "index.html#in-numbers",
+    "href": "index.html#in-numbers",
+    "title": "Haze early warning for Singapore schools",
+    "section": "In numbers",
+    "text": "In numbers\n\n4,566 days of data, 2014 to 2026\n91 unhealthy days, forming only 17 episodes\nTwo-day AUC: model 0.871, today’s air alone 0.883\n4 of 8 episode onsets were ozone, not smoke\n\nTools: Python (pandas, statsmodels, scikit-learn, PyMC), matplotlib, Quarto. Originated as SMU IS630 coursework."
+  },
+  {
+    "objectID": "slides.html#the-answer-first",
+    "href": "slides.html#the-answer-first",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "The answer first",
+    "text": "The answer first\n\nUse the forecast as a probability-based planning aid, not an automatic cancel rule.\n\n\nIt ranks seasons well: 2026 AUC 0.962 over the year.\nIt cannot rank days inside a season: AUC 0.462 inside September (0.5 = coin toss)."
+  },
+  {
+    "objectID": "slides.html#why-it-matters",
+    "href": "slides.html#why-it-matters",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "Why it matters",
+    "text": "Why it matters\n\nPSI above 100 is the unhealthy band; schools cut outdoor activity.\nTwo days’ notice would let a school move a sports day or trip in time.\nQuestion: can free, public data give that notice?"
+  },
+  {
+    "objectID": "slides.html#the-data-17-events-not-91",
+    "href": "slides.html#the-data-17-events-not-91",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "The data: 17 events, not 91",
+    "text": "The data: 17 events, not 91\n\n\nData: NEA via data.gov.sg (Singapore Open Data Licence v1.0) · NASA FIRMS · Weather data by Open-Meteo.com (CC BY 4.0); contains modified Copernicus Climate Change Service information 2026 · NOAA CPC and NOAA/OAR/PSL. No source endorses this work."
+  },
+  {
+    "objectID": "slides.html#fires-drive-pm2.5-with-a-short-delay",
+    "href": "slides.html#fires-drive-pm2.5-with-a-short-delay",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "Fires drive PM2.5, with a short delay",
+    "text": "Fires drive PM2.5, with a short delay"
+  },
+  {
+    "objectID": "slides.html#wind-matters-only-when-fires-are-burning",
+    "href": "slides.html#wind-matters-only-when-fires-are-burning",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "Wind matters only when fires are burning",
+    "text": "Wind matters only when fires are burning"
+  },
+  {
+    "objectID": "slides.html#two-days-ahead-todays-air-is-nearly-as-good",
+    "href": "slides.html#two-days-ahead-todays-air-is-nearly-as-good",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "Two days ahead, today’s air is nearly as good",
+    "text": "Two days ahead, today’s air is nearly as good"
+  },
+  {
+    "objectID": "slides.html#as-a-cancel-rule-it-does-not-pay",
+    "href": "slides.html#as-a-cancel-rule-it-does-not-pay",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "As a cancel rule it does not pay",
+    "text": "As a cancel rule it does not pay\n\n\n4 of the 8 onsets were ozone, not smoke (post-hoc audit). The cost ratio r is hypothetical."
+  },
+  {
+    "objectID": "slides.html#the-sealed-2026-test-right-season-wrong-days",
+    "href": "slides.html#the-sealed-2026-test-right-season-wrong-days",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "The sealed 2026 test: right season, wrong days",
+    "text": "The sealed 2026 test: right season, wrong days\n\n\nAcross 2026 the calendar-only baseline scores 0.976, above the model’s 0.962."
+  },
+  {
+    "objectID": "slides.html#what-to-tell-a-school",
+    "href": "slides.html#what-to-tell-a-school",
+    "title": "Can we warn a school about haze two days ahead?",
+    "section": "What to tell a school",
+    "text": "What to tell a school\n\nPlan for September: the seasonal risk is real and visible months ahead.\nWatch the probability; don’t automate the cancel. The rule flagged 28 of 28 September days.\nLimits: 17 episodes, 8 onsets, one sealed season; PSI can be pushed up by ozone.\nExplore it: interactive dashboard with a planning explorer, cost-ratio slider and 2026 replay.\n\n\nEvery number is read from data/headline_numbers.json, checked against the final run logs."
+  }
+]

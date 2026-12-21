@@ -1,0 +1,24 @@
+/* Dashboard: Slate & Teal, same fonts as the report (theme.scss). */
+.topstrip { border-left: 5px solid #0f766e; background: #f0fdfa; padding: 0.8rem 1rem; margin-bottom: 1rem; }
+.answer-line { font-size: 1.1rem; color: #1f2937; margin-bottom: 0.5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { border: 1px solid #0f766e; color: #0f766e; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.85rem; background: white; }
+.chip.warn { border-color: #b45309; color: #b45309; }
+.kpis { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.6rem 0; }
+.kpi { flex: 1 1 140px; border: 1px solid #d1d5db; border-radius: 6px; padding: 0.5rem 0.7rem; }
+.kv { font-size: 1.45rem; font-weight: 700; color: #1f2937; }
+.kv.warnv { color: #b45309; }
+.kl { font-size: 0.85rem; color: #374151; }
+.howto { font-size: 0.95rem; color: #1f2937; margin-top: 0.3rem; }
+.source { font-size: 0.85rem; color: #374151; }
+.caveat { font-size: 0.85rem; color: #374151; border-left: 3px solid #b45309; padding-left: 0.6rem; }
+.caveat-box { border-left: 5px solid #b45309; background: #fffbeb; padding: 0.6rem 0.9rem; margin: 0.8rem 0; color: #1f2937; }
+.check { font-size: 0.85rem; margin-top: 0.3rem; }
+.check.ok { color: #0f766e; }
+.check.bad { color: #b45309; font-weight: 700; }
+/* Phone width: nothing may be wider than the screen */
+main, .page-columns { overflow-x: hidden; }
+.kpi { min-width: 0; }
+form, .observablehq input[type=range] { max-width: 100%; }
+.observablehq svg { max-width: 100%; height: auto; }
+@media (max-width: 500px) { .kpi { flex-basis: 45%; } .kv { font-size: 1.15rem; } }
