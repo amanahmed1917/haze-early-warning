@@ -167,10 +167,19 @@ Caveat: r is hypothetical, a value judgement, not data. Only `{ojs} V.onsets_tot
 
 ```{ojs}
 //| echo: false
+HALF = 12 * 3600 * 1000
 R = D.replay.target.map((t, i) => ({date: new Date(t), target: t, issue: D.replay.issue[i],
      model: D.replay.p_model[i], strong: D.replay.p_strong[i], clim: D.replay.p_clim[i],
-     y: D.replay.y[i], sealed: D.replay.sealed[i]}))
-viewof k = Inputs.range([0, R.length - 1], {label: "Day", step: 1, value: 0})
+     actual: D.replay.actual[i], scored: D.replay.scored[i]}))
+SCORED = R.filter(d => d.scored)          // the slider steps through scored days only
+// Runs of consecutive days with no scored forecast (fire data missing; same rule as figure 07)
+GAPS = R.reduce((runs, d, i) => {
+  if (d.scored) return runs
+  const last = runs[runs.length - 1]
+  if (last && !R[i - 1].scored) last.end = d.date; else runs.push({start: d.date, end: d.date})
+  return runs
+}, [])
+viewof k = Inputs.range([0, SCORED.length - 1], {label: "Day (scored days only)", step: 1, value: 0})
 viewof playing = Inputs.toggle({label: "Play"})
 ```
 
@@ -182,7 +191,7 @@ viewof playing = Inputs.toggle({label: "Play"})
   const input = viewof k
   while (true) {
     await Promises.delay(400)
-    input.value = (input.value + 1) % R.length
+    input.value = (input.value + 1) % SCORED.length
     input.dispatchEvent(new Event("input", {bubbles: true}))
     yield html`<span class="source">Playing…</span>`
   }
@@ -191,42 +200,53 @@ viewof playing = Inputs.toggle({label: "Play"})
 
 ```{ojs}
 //| echo: false
-sel = R[k]
+sel = SCORED[k]
 thrR = 1 / (1 + r)
 html`<div class="kpis">
   <div class="kpi"><div class="kv">${sel.target}</div><div class="kl">forecast for this day (issued ${sel.issue})</div></div>
   <div class="kpi"><div class="kv">${fmt3(sel.model)}</div><div class="kl">model probability</div></div>
   <div class="kpi"><div class="kv">${fmt3(sel.strong)}</div><div class="kl">strong persistence</div></div>
   <div class="kpi"><div class="kv">${fmt3(sel.clim)}</div><div class="kl">climatology</div></div>
-  <div class="kpi"><div class="kv">${sel.y ? "PSI > 100" : "below 100"}</div><div class="kl">what actually happened</div></div>
+  <div class="kpi"><div class="kv">${sel.actual ? "PSI > 100" : "below 100"}</div><div class="kl">what actually happened</div></div>
   <div class="kpi"><div class="kv ${sel.model > thrR ? "warnv" : ""}">${sel.model > thrR ? "Cancel" : "Go ahead"}</div><div class="kl">rule's call at r = ${Math.round(r)} (set in part B)</div></div>
 </div>`
 ```
 
 ```{ojs}
 //| echo: false
+DIV = new Date("2026-10-01")
 Plot.plot({
-  width, height: 340, marginLeft: 44,
+  width, height: 360, marginLeft: 44, marginTop: 34,
   x: {type: "utc", label: null},
   y: {label: "↑ Probability PSI > 100 two days ahead", domain: [0, 1]},
   color: {legend: true, domain: ["Model", "Strong persistence", "Climatology"], range: [TEAL, GREY, COAL]},
   marks: [
-    Plot.ruleX(R.filter(d => d.y === 1), {x: "date", stroke: "#fde68a", strokeWidth: width < 500 ? 3 : 6}),
+    // gaps: light hatched-style box, same wording as figure 07
+    Plot.rectX(GAPS, {x1: d => new Date(+d.start - HALF), x2: d => new Date(+d.end + HALF), y1: 0, y2: 1,
+      fill: "#f3f4f6", stroke: LIGHT, strokeDasharray: "3,3"}),
+    // actual haze days, shown on every day including gaps
+    Plot.ruleX(R.filter(d => d.actual === 1), {x: "date", stroke: "#fde68a", strokeWidth: width < 500 ? 3 : 6}),
     Plot.ruleY([thrR], {stroke: COAL, strokeDasharray: "4,3"}),
+    // null values break the lines: no interpolation across gaps
     Plot.line(R, {x: "date", y: "clim", stroke: COAL, strokeWidth: 1.5, strokeDasharray: "2,3"}),
     Plot.line(R, {x: "date", y: "strong", stroke: GREY, strokeWidth: 1.8}),
     Plot.line(R, {x: "date", y: "model", stroke: TEAL, strokeWidth: 2.5}),
-    Plot.ruleX(R.filter(d => d.model > thrR), {x: "date", y1: 0, y2: 0.04, stroke: TEAL, strokeWidth: 3}),
+    Plot.ruleX(SCORED.filter(d => d.model > thrR), {x: "date", y1: 0, y2: 0.04, stroke: TEAL, strokeWidth: 3}),
+    Plot.text(GAPS, {x: d => new Date((+d.start + +d.end) / 2), y: 0.45, text: () => "no scored forecast",
+      rotate: -90, fill: COAL, stroke: "white", strokeWidth: 4, paintOrder: "stroke", fontSize: width < 500 ? 10 : 12}),
     Plot.ruleX([sel], {x: "date", stroke: SLATE, strokeWidth: 1}),
     Plot.dot([sel], {x: "date", y: "model", r: 6, fill: TEAL, stroke: "white", strokeWidth: 2}),
-    Plot.ruleX([new Date("2026-10-01")], {stroke: GREY, strokeDasharray: "2,2"}),
-    Plot.text([new Date("2026-10-01")], {x: d => d, y: 0.97, text: () => "sealed holdout ends", textAnchor: "end", dx: -4, fill: COAL, fontSize: width < 500 ? 8 : 11})
+    Plot.ruleX([new Date(+DIV - HALF)], {stroke: COAL, strokeWidth: 1}),
+    Plot.text([DIV], {x: d => new Date(+d - HALF), y: 1, text: () => "Sealed holdout", textAnchor: "end", dx: -8, dy: -10,
+      fill: SLATE, fontWeight: "bold", fontSize: width < 500 ? 9 : 12}),
+    Plot.text([DIV], {x: d => new Date(+d - HALF), y: 1, text: () => width < 500 ? "Oct extension\n(scored afterwards)" : "October extension (scored afterwards)",
+      textAnchor: "start", dx: 8, dy: width < 500 ? -14 : -10, fill: SLATE, fontWeight: "bold", fontSize: width < 500 ? 9 : 12})
   ]
 })
 ```
 
 ::: {.howto}
-**How to read this:** move the day slider (or press Play). Yellow bands are days that actually went above PSI 100; small teal ticks at the bottom are days the rule would cancel at the r chosen in part B.
+**How to read this:** move the day slider (or press Play); it steps through days that have a scored forecast. Yellow bands are days that actually went above PSI 100; small teal ticks at the bottom are days the rule would cancel at the r chosen in part B. Grey boxes marked "no scored forecast" are days whose fire data were missing, so no forecast was made; the lines break there rather than guess.
 :::
 ::: {.source}
 Source: `data/october_predictions_h2.parquet` (sealed holdout to 30 September, then the October extension). Dates are the day being forecast.

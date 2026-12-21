@@ -75,17 +75,32 @@ def main():
     # ---- C. 2026 replay (holdout + October extension) ----------------------
     o = pd.read_parquet(DATA / "october_predictions_h2.parquet")
     o["target"] = o.index + pd.Timedelta(days=2)
-    rep = o[(o.target >= "2026-09-01")]
     sep_issue = o[(o.index >= "2026-09-01") & (o.index <= "2026-09-28")]
     assert len(sep_issue) == V["sep_days"]
     assert int((sep_issue.p_model >= 1 / 21).sum()) == V["sep_flagged_r20"]
+    # Every calendar day from 1 Sep to the last scored target. Days with no scored
+    # forecast stay null (lines break; never interpolated). Same rule as figure 07:
+    # a forecast issued on day t needs fire counts for t-2..t; if any is unobserved
+    # the scoring script drops the row (analysis/audit/recheck/oct_score.py).
+    days = pd.date_range("2026-09-01", o.target.max())
+    unobs = set(d.date[~d.fire_observed])
+    issue_all = pd.date_range(o.index.min(), o.index.max())
+    gap_rule = {t for t in issue_all if any(t - pd.Timedelta(days=j) in unobs for j in range(3))}
+    assert gap_rule == set(issue_all.difference(o.index)), "gap rule does not explain the gaps"
+    rep = o.set_index("target").reindex(days)
+    psi = d.set_index("date").psi_t
+    actual = (psi.loc[days] > 100).astype(int)
+    scored = rep.p_model.notna()
+    assert (actual[scored].values == rep.y[scored].astype(int).values).all()
     replay = dict(
-        issue=rep.index.strftime("%Y-%m-%d").tolist(),
-        target=rep.target.dt.strftime("%Y-%m-%d").tolist(),
-        p_model=rep.p_model.round(6).tolist(), p_strong=rep.p_strong.round(6).tolist(),
-        p_clim=rep.p_clim.round(6).tolist(), y=rep.y.astype(int).tolist(),
-        sealed=(rep.index <= "2026-09-28").tolist(),
+        target=days.strftime("%Y-%m-%d").tolist(),
+        issue=(days - pd.Timedelta(days=2)).strftime("%Y-%m-%d").tolist(),
+        p_model=[nz(x) for x in rep.p_model.round(6).tolist()],
+        p_strong=[nz(x) for x in rep.p_strong.round(6).tolist()],
+        p_clim=[nz(x) for x in rep.p_clim.round(6).tolist()],
+        actual=actual.tolist(), scored=scored.tolist(),
     )
+    n_gap = int((~scored).sum())
 
     keys = ["episodes", "exceed_days", "onsets_total", "ozone_onsets", "pooled_days",
             "onset_subset_days", "auc_sep_model", "auc_sep_clim", "auc_sep_strong",
@@ -96,7 +111,7 @@ def main():
                sources={k: N["numbers"][k]["source"] for k in keys if N["numbers"][k]["source"]})
     (DATA / "dashboard_data.json").write_text(json.dumps(out, separators=(",", ":")))
     print(f"wrote data/dashboard_data.json: {len(daily['date'])} days, {len(preds['p'])} predictions, "
-          f"{len(replay['target'])} replay days; r = {CHECK_R} match 08_step8.txt; "
+          f"{len(replay['target'])} replay days ({n_gap} with no scored forecast); r = {CHECK_R} match 08_step8.txt; "
           f"Sep 2026 {V['sep_flagged_r20']}/{V['sep_days']} confirmed")
 
 
