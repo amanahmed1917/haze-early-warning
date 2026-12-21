@@ -33,7 +33,7 @@ Audience: recruiters and hiring managers for data and analytics roles in Singapo
 - Four of the 8 testable "onsets" were ozone-driven PSI exceedances, not smoke (re-verify the AUC quoted on the 4 real onsets against the run logs before using it; if it differs, use the run log)
 
 ## Structure
-data/ (haze_daily.csv, predictions, headline_numbers.json, DATA_DICTIONARY.md), analysis/ (original src, audit, run logs: evidence, not re-run), notebooks/, figures/, report.qmd, slides.qmd, dashboard.qmd, index.qmd, README.md, A3-walkthrough.md
+data/ (haze_daily.csv, predictions, headline_numbers.json, DATA_DICTIONARY.md), analysis/ (original src, audit, run logs: evidence, not re-run), notebooks/, figures/, report.qmd, slides.qmd, dashboard.qmd, index.qmd, README.md
 
 ## Slide storyline (10)
 1 Title. 2 The answer first. 3 Why it matters. 4 Data. 5 Fires drive PM2.5, with delay. 6 Wind crossover. 7 Model vs calendar vs today's air. 8 As a cancel rule it doesn't pay. 9 The sealed 2026 test. 10 What to tell a school, limits, dashboard.

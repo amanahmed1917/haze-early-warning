@@ -28,7 +28,6 @@ This project originated as SMU IS630 coursework.
 | `analysis/` | The original analysis code (`src/`), audit scripts and final run logs (`audit/runlogs/`). Kept as evidence; the pages do not re-run it |
 | `notebooks/` | A demo notebook from the original analysis |
 | `make_*.py`, `_numbers.py` | The scripts that build the public data, checks, charts and dashboard data |
-| `A3-walkthrough.md` | A plain-English walk through every stage, with interview questions |
 
 ## How to run
 
