@@ -1,0 +1,216 @@
+
+==============================================================================
+7a. BAYESIAN LOGISTIC REGRESSION
+==============================================================================
+  Priors declared before fitting: alpha ~ N(base log-odds, 1.5),
+  beta ~ N(0, 1) on standardised predictors. Weakly informative —
+  it regularises 12 predictors on 76 events without asserting a
+  direction for any of them.
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [alpha, beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 511 seconds.
+Sampling: [obs]
+
+  n = 3,998   events = 76 (1.90%)
+  divergences = 0   worst r_hat = 1.0013   min ESS bulk = 3,652
+
+==============================================================================
+CREDIBLE vs CONFIDENCE INTERVALS — the contrast, on our own data
+==============================================================================
+  A 95% CONFIDENCE interval is a statement about the PROCEDURE:
+  intervals built this way cover the true value 95% of the time.
+  A 95% CREDIBLE interval is a statement about the PARAMETER:
+  given these data and priors, there is a 95% probability it lies
+  inside. The second is what a decision-maker wants, and it is the
+  one frequentist intervals are routinely misread as.
+
+  term                       MLE        95% CONFIDENCE  post mean          95% CREDIBLE  ratio
+  alpha                   -7.007        [-7.97, -6.04]     -6.904        [-7.77, -6.14]   0.84
+  logpm25_w0_2             0.884        [+0.38, +1.39]      0.912        [+0.43, +1.39]   0.95
+  exceed_t                 0.067        [-0.07, +0.20]      0.085        [-0.05, +0.22]   0.98
+  fires_sumatra_s6         0.912        [+0.06, +1.76]      0.824        [+0.14, +1.56]   0.84
+  fires_kalimantan_s6      0.650        [-0.16, +1.45]      0.608        [-0.05, +1.30]   0.84
+  align_sumatra_s6        -1.587        [-3.54, +0.37]     -0.653        [-1.86, +0.56]   0.62
+  fxa_sumatra_s6           1.311        [+0.19, +2.44]      0.776        [+0.04, +1.50]   0.65
+  sg_rain                  0.053        [-0.39, +0.50]      0.015        [-0.40, +0.44]   0.95
+  sg_windspeed             0.332        [-0.41, +1.07]      0.315        [-0.31, +0.96]   0.86
+  sg_blh                  -0.104        [-0.97, +0.76]     -0.041        [-0.78, +0.69]   0.85
+  doy_sin1                 0.155        [-0.73, +1.04]      0.115        [-0.64, +0.80]   0.82
+  doy_cos1                 0.497        [-0.17, +1.17]      0.503        [-0.08, +1.08]   0.87
+  oni                     -0.165        [-0.62, +0.29]     -0.119        [-0.55, +0.31]   0.95
+
+  Credible intervals average 0.85x the width of
+  the confidence intervals. Narrower is not automatically better —
+  it is the prior doing the regularising job it was given, and it
+  is why the Bayesian fit stays sane where ML strains.
+
+==============================================================================
+POSTERIOR PROBABILITY OF DIRECTION (a statement ML cannot make)
+==============================================================================
+  term                       P(beta > 0)   verdict
+  logpm25_w0_2                     1.000   strong evidence positive
+  exceed_t                         0.894   no clear direction
+  fires_sumatra_s6                 0.990   strong evidence positive
+  fires_kalimantan_s6              0.964   leaning positive
+  align_sumatra_s6                 0.148   no clear direction
+  fxa_sumatra_s6                   0.981   strong evidence positive
+  sg_rain                          0.527   no clear direction
+  sg_windspeed                     0.836   no clear direction
+  sg_blh                           0.461   no clear direction
+  doy_sin1                         0.632   no clear direction
+  doy_cos1                         0.956   leaning positive
+  oni                              0.299   no clear direction
+
+==============================================================================
+POSTERIOR PREDICTIVE CHECKS
+==============================================================================
+  CHECK 1 — number of exceedance days
+    observed 76;  replicated mean 77.6, 95% [61, 95]
+    Bayesian p = 0.586  (calibrated)
+
+  CHECK 2 — longest consecutive run of exceedance days
+    observed 16;  replicated mean 12.4, 95% [6, 18]
+    Bayesian p = 0.184  (reproduced)
+
+  The count check is easy to pass. The RUN check is the honest
+  one: it probes the episode clustering that a Bernoulli model
+  with conditionally independent draws is least able to produce.
+  A failure here is informative, not fatal — it says the model
+  gets the RATE right but understates how much haze CLUSTERS,
+  which is precisely why episode-aware intervals are used
+  throughout and why 7c models the regimes explicitly.
+
+==============================================================================
+PRIOR SENSITIVITY (mandatory, not optional)
+==============================================================================
+  The point of a weakly-informative prior is that conclusions must
+  not hinge on it. Refit at three widths; report key coefficients.
+
+  prior           fires_sumatra_s6       fxa_sumatra_s6         logpm25_w0_2              sg_rain
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [alpha, beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 387 seconds.
+Sampling: [obs]
+  N(0,0.5)   +0.72 [+0.16,+1.28]  +0.50 [+0.00,+0.99]  +0.87 [+0.47,+1.29]  -0.02 [-0.40,+0.36]
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [alpha, beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 490 seconds.
+Sampling: [obs]
+  N(0,1.0)   +0.82 [+0.14,+1.56]  +0.78 [+0.04,+1.50]  +0.91 [+0.43,+1.39]  +0.02 [-0.40,+0.44]  <- declared
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [alpha, beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 575 seconds.
+Sampling: [obs]
+  N(0,2.5)   +0.87 [+0.10,+1.68]  +1.10 [+0.15,+2.07]  +0.92 [+0.44,+1.42]  +0.04 [-0.40,+0.48]
+
+  Sign and rough magnitude surviving a 5x change in prior width
+  means the result is data-driven, not prior-driven.
+
+==============================================================================
+7b. HIERARCHICAL MODEL — PARTIAL POOLING ACROSS THE FIVE REGIONS
+==============================================================================
+  Region-varying intercept AND region-varying slope on Sumatran
+  fires. Non-centred parameterisation to avoid the funnel geometry
+  that NUTS struggles with when the between-region SD is small.
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [mu_a, sigma_a, z_a, mu_b_fire, sigma_b_fire, z_b, beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 3626 seconds.
+
+  n = 19,990 region-days   events = 285
+  divergences = 0   worst r_hat = 1.0038   min ESS bulk = 1,494
+
+  SHRINKAGE — what partial pooling actually does
+  The no-pooling comparator must be a CONDITIONAL intercept from a
+  separate per-region logistic with the SAME predictors. An earlier
+  version compared it against the raw marginal log-odds of each
+  region's rate — a different quantity entirely — and produced
+  shrinkage figures like -6300% and +12650%.
+
+  region     events     no pooling (sep. fit)             partial pooling  shrunk
+  central        48           -20.08 +/- 5.29       -9.02 [-10.07, -8.12]   101%
+  east           53           -25.97 +/- 6.08       -9.01 [-10.13, -8.12]   101%
+  north          59            -7.06 +/- 0.50        -8.66 [-9.62, -7.64]    78%
+  south          63           -14.21 +/- 3.37        -8.83 [-9.87, -7.97]   106%
+  west           62           -18.21 +/- 4.26        -8.88 [-9.97, -8.00]   103%
+  complete      285                     -9.12
+
+  Look at the no-pooling standard errors. With ~50-60 events and
+  twelve predictors per region, separate maximum-likelihood fits
+  run toward separation: east lands at -26.0 +/- 6.1, a probability
+  of about 5e-12 with an interval spanning the whole scale. Those
+  are not estimates, they are the likelihood running out of data.
+  Partial pooling returns stable values with intervals of about
+  +/-1 log-odds. THIS is the argument for the hierarchy, and it is
+  the concrete answer to red flag 1.
+
+  between-region SD (log-odds) = 0.370  95% [0.013, 1.354]
+  Each region is estimated while borrowing strength from the
+  others, and HOW MUCH it borrows is itself estimated rather than
+  assumed. Regions with fewer events are pulled hardest toward
+  the common mean — the behaviour that keeps this stable where
+  five separate fits would not be.
+
+  REGION-VARYING RESPONSE TO SUMATRAN FIRES
+  region      posterior mean            95% credible
+  central              0.800          [+0.24, +1.39]
+  east                 0.876          [+0.31, +1.47]
+  north                0.769          [+0.14, +1.35]
+  south                0.931          [+0.38, +1.52]
+  west                 0.945          [+0.39, +1.55]
+  between-region SD of the fire slope = 0.166  95% [0.007, 0.569]
+
+  west minus north = +0.176  95% [-0.099, +0.845]   P(west > north) = 0.814
+  West faces Sumatra; north does not. This is a directional
+  hypothesis stated as a PROBABILITY — the thing the national
+  model structurally cannot express.
+
+==============================================================================
+7c. TWO-COMPONENT REGIME MIXTURE
+==============================================================================
+  Haze is not one process. Most days are a local baseline; a
+  minority are transboundary smoke. Step 6's residuals were skewed
+  (+0.447) because one linear model was stretched across both.
+Initializing NUTS using jitter+adapt_diag...
+Sequential sampling (4 chains in 1 job)
+NUTS: [mu_baseline, gap, sigma_baseline, sigma_smoke, beta_baseline, w_intercept, w_beta]
+Sampling 4 chains for 1_500 tune and 1_500 draw iterations (6_000 + 6_000 draws total) took 480 seconds.
+
+  n = 4,193   divergences = 0   worst r_hat = 1.0015   min ESS bulk = 3,327
+
+  REGIME SEPARATION (log PM2.5)
+    baseline mean 2.477  ->  11.9 ug/m3   sd 0.298
+    smoke    mean 3.241  ->  25.6 ug/m3   sd 0.512
+    separation 0.764 log units  95% [0.688, 0.849]  => smoke regime sits 2.15x higher
+
+  WHAT DRIVES THE SWITCH — mean P(smoke regime) by fire quartile
+    quietest quartile of Sumatran fires      0.000
+    second quartile                          0.003
+    third quartile                           0.024
+    busiest quartile                         0.399
+
+  MIXING-WEIGHT COEFFICIENTS (log-odds of being in smoke regime)
+  term                   mean          95% credible    P(>0)
+  fires_sumatra         3.365        [+2.87, +3.94]    1.000
+  fxa_sumatra           0.528        [+0.26, +0.82]    1.000
+  sg_rain              -0.146        [-0.48, +0.18]    0.193
+  sg_windspeed         -0.637        [-1.18, -0.18]    0.003
+
+  days assigned to the smoke regime (P > 0.5): 383 of 4,193 (9.1%)
+  highest-probability smoke days:
+    2015-10-03  P(smoke) = 0.999   log PM2.5 = 4.77  (118 ug/m3)
+    2015-10-02  P(smoke) = 0.998   log PM2.5 = 4.28  (72 ug/m3)
+    2015-09-25  P(smoke) = 0.997   log PM2.5 = 5.00  (149 ug/m3)
+    2015-10-18  P(smoke) = 0.996   log PM2.5 = 4.36  (78 ug/m3)
+    2015-09-24  P(smoke) = 0.996   log PM2.5 = 5.29  (198 ug/m3)
+    2015-10-19  P(smoke) = 0.996   log PM2.5 = 4.34  (77 ug/m3)
+    2015-09-27  P(smoke) = 0.995   log PM2.5 = 4.10  (60 ug/m3)
+    2015-09-10  P(smoke) = 0.995   log PM2.5 = 4.58  (98 ug/m3)
+
+==============================================================================
+STEP 7 COMPLETE — traces saved to data/bayes/
+==============================================================================

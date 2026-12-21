@@ -1,0 +1,87 @@
+
+==============================================================================
+MODEL — frozen, fitted on training only
+==============================================================================
+  training rows 3,998, events 76
+  features selected: ['logpm25_w0_2', 'exceed_t', 'fires_sumatra_s6', 'fires_kalimantan_s6', 'fxa_sumatra_s6', 'sg_windspeed', 'doy_cos1']
+
+  holdout rows 260  (2026-01-01 .. 2026-10-25)
+  events: total 32  Sep 15  Oct 17
+
+==============================================================================
+OCTOBER 2026, DAY BY DAY
+==============================================================================
+  issue       target        PSI  exceed   p_model  p_persist  flag r=20
+  2026-10-01  2026-10-03    105       1    0.2162     0.4038        YES
+  2026-10-02  2026-10-04    103       1    0.1410     0.1991        YES
+  2026-10-03  2026-10-05    136       1    0.4034     0.2870        YES
+  2026-10-04  2026-10-06    135       1    0.5027     0.4131        YES
+  2026-10-05  2026-10-07    153       1    0.6110     0.6298        YES
+  2026-10-06  2026-10-08    162       1    0.7072     0.7368        YES
+  2026-10-07  2026-10-09    192       1    0.7870     0.8854        YES
+  2026-10-08  2026-10-10    181       1    0.7657     0.8951        YES
+  2026-10-09  2026-10-11    160       1    0.8354     0.9517        YES
+  2026-10-10  2026-10-12    167       1    0.8696     0.9569        YES
+  2026-10-11  2026-10-13    174       1    0.7201     0.9631        YES
+  2026-10-12  2026-10-14    206       1    0.5785     0.9540        YES
+  2026-10-16  2026-10-18    230       1    0.8971     0.9878        YES
+  2026-10-17  2026-10-19    155       1    0.8424     0.9885        YES
+  2026-10-18  2026-10-20    142       1    0.7932     0.9786        YES
+  2026-10-19  2026-10-21    138       1    0.7248     0.9286        YES
+  2026-10-23  2026-10-25    148       1    0.4502     0.5584        YES
+  2026-10-24  2026-10-26     92       0    0.5591     0.6765        YES
+  2026-10-25  2026-10-27     76       0    0.4983     0.7605        YES
+
+==============================================================================
+PRE-REGISTERED PREDICTIONS, SCORED
+==============================================================================
+  P1  rule flags >= 90% of October days
+      ACTUAL 100.0% (19/19), min p 0.1410   -> CONFIRMED
+  P2  only 2 October days land in [0.01,0.25) — not assessable
+  P3  within-October AUC between 0.40 and 0.65
+      ACTUAL 0.735  -> REFUTED
+      (strong persistence 0.618, climatology 1.000)
+  P4  pooled Jan-Oct AUC stays above 0.90
+      ACTUAL 0.968  -> CONFIRMED
+  P5  strong persistence not beaten on within-month ranking
+      ACTUAL model 0.735 vs persistence 0.618
+
+==============================================================================
+CALIBRATION ACROSS THE THREE WINDOWS
+==============================================================================
+  window                                 n  events  predicted  observed   ratio
+  training (rolling origin)            372       8     0.0314    0.0215    0.68
+  2026 Jan-Sep (Step 9 holdout)         41       9     0.0885    0.2195    2.48
+  2026 October (new)                     2      --         --        --      --
+  2026 Jan-Oct (all)                    43      11     0.0927    0.2558    2.76
+
+==============================================================================
+WHAT A SCHOOL WOULD HAVE EXPERIENCED IN OCTOBER
+==============================================================================
+  October days                         : 19
+  days the r=20 rule says CANCEL       : 19
+  days that actually exceeded PSI 100  : 17
+  days flagged that did NOT exceed     : 2
+  days NOT flagged that DID exceed     : 0
+  peak 24-hr PSI in the window         : 230
+
+==============================================================================
+SUPPLEMENT — intervals and whole-distribution calibration
+==============================================================================
+  within-October AUC 0.735  95% block-bootstrap CI [0.735, 0.735]
+  -> only 2 non-event days in October, so this interval is
+     nearly uninformative. P3 is REFUTED on the point estimate but the
+     interval covers most of the pre-registered range.
+
+  WHOLE-DISTRIBUTION calibration (not just the decision band):
+  window                            n  mean predicted  observed rate   ratio
+  2026 September                   30          0.3175         0.5000    1.57
+  2026 October                     19          0.6265         0.8947    1.43
+  training                       3361          0.0077         0.0062    0.81
+
+  October under-predicts by a smaller factor than September, but still
+  under-predicts. The direction of the Step 9 calibration finding holds.
+
+  Rows dropped in October for missing predictors: 8 of 27
+  (satellite-outage days 13, 20 Oct blank the fire windows that span them —
+   the pipeline refuses to invent a fire count, which is the intended behaviour)

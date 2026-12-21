@@ -1,0 +1,133 @@
+==============================================================================
+STEP 6b PART 2 — SECOND SCHEME AND HONEST UNCERTAINTY
+==============================================================================
+
+==============================================================================
+HORIZON t+1
+==============================================================================
+
+  LEAVE-ONE-SEASON-OUT FOLDS (secondary scheme — trains on
+  future data, so NOT a forecasting claim, but it finally
+  tests the model against 2014 and 2015)
+   test yr     n  events   k     AUC     Brier  Brier(pers)
+      2014   274       9   6   0.907   0.03181      0.03547  <-- big year
+      2015   363      46   6   0.994   0.02429      0.04880  <-- big year
+      2016   363       4   6   0.973   0.00826      0.00483
+      2017   356       1   6   0.732   0.00281      0.00432
+      2018   362       0   6     n/a   0.00005      0.00003
+      2019   359      11   5   0.988   0.01484      0.01847  <-- big year
+      2020   366       0   6     n/a   0.00000      0.00003
+      2021   356       2   5   0.528   0.00561      0.00869
+      2022   344       0   6     n/a   0.00000      0.00003
+      2023   351       2   6   0.980   0.00442      0.00457
+      2024   158       0   6     n/a   0.00004      0.00003
+      2025   346       1   5   0.281   0.00290      0.00444
+
+  POOLED COMPARISON OF THE TWO SCHEMES
+  scheme                      test events     AUC     95% CI (block boot)     Brier
+  rolling origin (primary)             21   0.880          [0.581, 0.980]   0.00390
+  leave-one-season-out                 76   0.962          [0.868, 0.991]   0.00786
+    persistence (rolling)              21   0.757          [0.496, 0.866]   0.00495
+    persistence (LOSO)                 76   0.776          [0.553, 0.863]   0.01091
+
+  PAIRED BRIER DIFFERENCE (model - persistence), block bootstrap
+    rolling origin            -0.00104  95% CI [-0.00211, -0.00017]  model better, CI excludes 0
+    leave-one-season-out      -0.00301  95% CI [-0.00653, -0.00053]  model better, CI excludes 0
+
+  FEATURES SELECTED ACROSS LOSO FOLDS (12 folds)
+     logpm25_w0_2             12/12
+     exceed_t                 12/12
+     fires_sumatra_s6         12/12
+     fires_kalimantan_s6      12/12
+     fxa_sumatra_s6           11/12
+     doy_cos1                  8/12
+     sg_rain                   1/12
+     oni                       1/12
+
+==============================================================================
+HORIZON t+2
+==============================================================================
+
+  LEAVE-ONE-SEASON-OUT FOLDS (secondary scheme — trains on
+  future data, so NOT a forecasting claim, but it finally
+  tests the model against 2014 and 2015)
+   test yr     n  events   k     AUC     Brier  Brier(pers)
+      2014   274       9   6   0.860   0.03445      0.04798  <-- big year
+      2015   363      46   7   0.988   0.04472      0.08327  <-- big year
+      2016   363       4   7   0.939   0.01034      0.00837
+      2017   356       1   8   0.662   0.00282      0.00389
+      2018   362       0   7     n/a   0.00017      0.00007
+      2019   359      11   8   0.973   0.01809      0.02508  <-- big year
+      2020   366       0   5     n/a   0.00000      0.00007
+      2021   356       2   8   0.497   0.00560      0.00776
+      2022   344       0   7     n/a   0.00000      0.00007
+      2023   351       2   8   0.946   0.00610      0.00787
+      2024   158       0   7     n/a   0.00009      0.00006
+      2025   346       1   7   0.157   0.00291      0.00400
+
+  POOLED COMPARISON OF THE TWO SCHEMES
+  scheme                      test events     AUC     95% CI (block boot)     Brier
+  rolling origin (primary)             21   0.871          [0.572, 0.977]   0.00484
+  leave-one-season-out                 76   0.953          [0.855, 0.985]   0.01054
+    persistence (rolling)              21   0.670          [0.349, 0.815]   0.00634
+    persistence (LOSO)                 76   0.675          [0.317, 0.804]   0.01596
+
+  PAIRED BRIER DIFFERENCE (model - persistence), block bootstrap
+    rolling origin            -0.00150  95% CI [-0.00301, -0.00037]  model better, CI excludes 0
+    leave-one-season-out      -0.00552  95% CI [-0.01120, -0.00133]  model better, CI excludes 0
+
+  FEATURES SELECTED ACROSS LOSO FOLDS (12 folds)
+     logpm25_w0_2             12/12
+     exceed_t                 12/12
+     fires_sumatra_s6         12/12
+     fires_kalimantan_s6      12/12
+     fxa_sumatra_s6           11/12
+     doy_cos1                 10/12
+     sg_windspeed              8/12
+     sg_rain                   4/12
+     sg_blh                    3/12
+     oni                       1/12
+
+==============================================================================
+HORIZON t+3
+==============================================================================
+
+  LEAVE-ONE-SEASON-OUT FOLDS (secondary scheme — trains on
+  future data, so NOT a forecasting claim, but it finally
+  tests the model against 2014 and 2015)
+   test yr     n  events   k     AUC     Brier  Brier(pers)
+      2014   274       9   7   0.889   0.03027      0.04189  <-- big year
+      2015   363      46   8   0.985   0.05419      0.08452  <-- big year
+      2016   363       4   7   0.849   0.01095      0.01170
+      2017   356       1   8   0.552   0.00282      0.00384
+      2018   362       0   8     n/a   0.00019      0.00008
+      2019   359      11   7   0.974   0.01698      0.02492  <-- big year
+      2020   366       0   8     n/a   0.00000      0.00008
+      2021   356       2   7   0.446   0.00561      0.00767
+      2022   344       0   8     n/a   0.00000      0.00008
+      2023   351       2   8   0.950   0.00598      0.00778
+      2024   158       0   8     n/a   0.00008      0.00007
+      2025   346       1   7   0.203   0.00292      0.00395
+
+  POOLED COMPARISON OF THE TWO SCHEMES
+  scheme                      test events     AUC     95% CI (block boot)     Brier
+  rolling origin (primary)             21   0.853          [0.563, 0.966]   0.00487
+  leave-one-season-out                 76   0.947          [0.831, 0.984]   0.01106
+    persistence (rolling)              21   0.667          [0.326, 0.813]   0.00670
+    persistence (LOSO)                 76   0.667          [0.345, 0.794]   0.01592
+
+  PAIRED BRIER DIFFERENCE (model - persistence), block bootstrap
+    rolling origin            -0.00181  95% CI [-0.00332, -0.00063]  model better, CI excludes 0
+    leave-one-season-out      -0.00484  95% CI [-0.00947, -0.00155]  model better, CI excludes 0
+
+  FEATURES SELECTED ACROSS LOSO FOLDS (12 folds)
+     logpm25_w0_2             12/12
+     fires_sumatra_s6         12/12
+     fires_kalimantan_s6      12/12
+     fxa_sumatra_s6           12/12
+     exceed_t                 11/12
+     sg_rain                  11/12
+     sg_blh                   10/12
+     doy_cos1                  9/12
+     oni                       1/12
+     sg_windspeed              1/12

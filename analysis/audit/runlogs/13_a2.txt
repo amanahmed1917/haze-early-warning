@@ -1,0 +1,68 @@
+
+==============================================================================
+A2.1  WHAT ARE THE 8 ONSETS, AND ARE THEY HAZE?
+==============================================================================
+  predictions frame: (3361, 5), 2016-01-01 .. 2025-12-28
+  events y=1 : 21   onsets: 8   continuations: 13
+
+  issue date   target day    target PSI  max regional PM2.5  prev day  verdict               p_model p_persist
+  2016-08-24   2016-08-26           134                86.9      11.9  HAZE                     0.0180    0.0152
+  2017-03-13   2017-03-15           143                32.0      28.5  NOT HAZE (ozone-driven)   0.0019    0.0197
+  2019-09-12   2019-09-14           116                69.6      53.0  HAZE                     0.3265    0.1704
+  2019-11-11   2019-11-13           105                57.0      40.4  HAZE                     0.0287    0.0269
+  2021-02-25   2021-02-27           108                29.8      26.6  NOT HAZE (ozone-driven)   0.0027    0.0119
+  2021-03-26   2021-03-28           124                17.8      11.4  NOT HAZE (ozone-driven)   0.0000    0.0003
+  2023-10-05   2023-10-07           123                74.1      41.3  HAZE                     0.0611    0.0177
+  2025-11-28   2025-11-30           114                22.0      11.2  NOT HAZE (ozone-driven)   0.0001    0.0007
+
+  ==> 4 of 8 testable onsets are NOT transboundary haze.
+      They are PSI exceedances driven by another sub-index (ozone), on days when
+      no region's PM2.5 reached 40.0 ug/m3.
+      A fire-and-wind model CANNOT predict these, by construction.
+
+==============================================================================
+A2.2  THE PROTOCOL RULE WAS APPLIED AT THE WRONG UNIT
+==============================================================================
+  non-haze exceedance DAYS      : 4 of 91 = 4.4%
+  config switch rule fires above: 10%  -> rule did NOT fire, target kept as PSI
+  non-haze TESTABLE ONSETS      : 4 of 8 = 50.0%
+  dates: ['2017-03-15', '2021-02-27', '2021-03-28', '2025-11-30']
+
+  The 10% contamination rule was evaluated over DAYS. Episode onset is the
+  decision Step 8 actually scores, and at the ONSET level contamination is
+  50%, not 4%. Same data, different unit, opposite conclusion.
+
+==============================================================================
+A2.3  RE-RUN THE ONSET DECISION ANALYSIS WITHOUT THE NON-HAZE ONSETS
+==============================================================================
+
+  --- AS PRE-REGISTERED (all 8 onsets) --- prevalence 0.2389%, 8 events, n=3,348
+      r   thresh    model NB                    95% CI  persist NB  sNB(model)  verdict
+      5   0.1667    -0.00042       [-0.00090,-0.00006]    -0.00030      -0.175  WORSE THAN NOTHING
+     10   0.0909    -0.00069       [-0.00155,-0.00012]    -0.00024      -0.287  WORSE THAN NOTHING
+     20   0.0476    -0.00040       [-0.00094,+0.00001]    -0.00045      -0.169  not distinguishable from 0
+     50   0.0196    -0.00028       [-0.00105,+0.00054]    -0.00059      -0.118  not distinguishable from 0
+    100   0.0099    +0.00007       [-0.00082,+0.00108]    +0.00001      +0.029  not distinguishable from 0
+  AUC model 0.676   AUC persistence 0.721
+
+  --- HAZE ONSETS ONLY (4 onsets) --- prevalence 0.1196%, 4 events, n=3,344
+      r   thresh    model NB                    95% CI  persist NB  sNB(model)  verdict
+      5   0.1667    -0.00042       [-0.00084,-0.00006]    -0.00030      -0.350  WORSE THAN NOTHING
+     10   0.0909    -0.00069       [-0.00150,-0.00012]    -0.00024      -0.575  WORSE THAN NOTHING
+     20   0.0476    -0.00040       [-0.00091,+0.00001]    -0.00045      -0.338  not distinguishable from 0
+     50   0.0196    -0.00028       [-0.00103,+0.00055]    -0.00089      -0.235  not distinguishable from 0
+    100   0.0099    +0.00007       [-0.00082,+0.00122]    -0.00058      +0.058  not distinguishable from 0
+  AUC model 0.971   AUC persistence 0.942
+
+==============================================================================
+A2.4  HOW BAD ARE THE 'FALSE ALARMS'? (the PSI 99 vs PSI 101 problem)
+==============================================================================
+  at r=20 the rule flags 69 days, of which 67 are 'false alarms'
+  actual target-day PSI on those days:
+     Good (0-50)                         0  ( 0.0%)
+     Moderate low (51-80)               54  (80.6%)
+     Moderate high (81-95)              11  (16.4%)
+     Just below the line (96-100)        2  ( 3.0%)
+     ABOVE 100 (not actually false)      0  ( 0.0%)
+  median PSI on a 'false alarm' day: 71
+  share of 'false alarms' with PSI >= 80: 23.9%

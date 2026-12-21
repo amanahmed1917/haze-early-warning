@@ -1,0 +1,17 @@
+/*-- scss:defaults --*/
+// Slate & Teal, same fonts as the report and charts.
+$font-family-sans-serif: "Helvetica Neue", Helvetica, Arial, sans-serif;
+$presentation-heading-font: $font-family-sans-serif;
+$code-color: #0f766e;
+$body-color: #1f2937;
+$heading-color: #1f2937;
+$link-color: #0f766e;
+$presentation-heading-font-weight: 700;
+$presentation-font-size-root: 32px;
+$presentation-h2-font-size: 1.35em;
+
+/*-- scss:rules --*/
+.reveal .big { font-size: 1.25em; border-left: 6px solid #0f766e; padding-left: 0.6em; margin: 0.6em 0 1em; }
+.reveal .small { font-size: 0.6em; color: #374151; }
+.reveal .slide-number { color: #374151; }
+.reveal h1.title { color: #0f766e; }

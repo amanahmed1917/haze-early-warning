@@ -1,0 +1,3 @@
+     118 KB  fig11_decision_curves.png
+      47 KB  fig12_school_experience.png
+      90 KB  fig13_bayesian_decision.png

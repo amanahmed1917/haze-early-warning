@@ -1,0 +1,150 @@
+STEP 8 — DECISION LAYER
+Spec: audit/PREREGISTRATION_step8.md | holdout untouched
+
+==============================================================================
+8e. CALIBRATION GATE — checked BEFORE any rule is recommended
+==============================================================================
+  Thresholds implied by plausible cost ratios land here:
+    r =   5  ->  threshold 0.1667
+    r =  20  ->  threshold 0.0476
+    r = 100  ->  threshold 0.0099
+
+  Observed frequency within bands around those thresholds:
+  probability band            n  mean predicted   observed    ratio
+  [0.000, 0.005)         2713          0.0010     0.0015     1.49
+  [0.005, 0.010)          256          0.0071     0.0000     0.00
+  [0.010, 0.050)          316          0.0204     0.0127     0.62
+  [0.050, 0.100)           33          0.0702     0.0606     0.86
+  [0.100, 0.250)           23          0.1269     0.0870     0.69
+  [0.250, 1.010)           20          0.4864     0.4500     0.93
+
+  DECISION-RELEVANT BAND [0.01, 0.25): n = 372, predicted 0.0314, observed 0.0215, ratio 0.68
+  [PASS] calibration in the threshold region is within a factor of 2
+  -> gate passes; the layer may proceed, with the caveat that
+     n = 372 and 8 events in
+     this band is a thin basis for any calibration claim.
+
+==============================================================================
+8a. THRESHOLD CURVE — the cost ratio decides, not us
+==============================================================================
+  cancel when  p > 1/(1+r),  r = cost(failure to cancel) / cost(cancelling)
+  r is HYPOTHETICAL throughout. We publish the curve; a school
+  picks its own point on it.
+
+  --- ONSET (8 events in 3,348 days) ---
+      r  threshold  flagged  caught  missed  false alarms  precision   recall
+      2     0.3333        6       0       8             6       0.0%     0.0%
+      3     0.2500       12       1       7            11       8.3%    12.5%
+      5     0.1667       13       1       7            12       7.7%    12.5%
+     10     0.0909       34       1       7            33       2.9%    12.5%
+     20     0.0476       69       2       6            67       2.9%    25.0%
+     50     0.0196      200       3       5           197       1.5%    37.5%
+    100     0.0099      381       4       4           377       1.0%    50.0%
+    200     0.0050      636       4       4           632       0.6%    50.0%
+
+  --- POOLED (21 events in 3,361 days) ---
+      r  threshold  flagged  caught  missed  false alarms  precision   recall
+      2     0.3333       12       6      15             6      50.0%    28.6%
+      3     0.2500       20       9      12            11      45.0%    42.9%
+      5     0.1667       22      10      11            12      45.5%    47.6%
+     10     0.0909       44      11      10            33      25.0%    52.4%
+     20     0.0476       80      13       8            67      16.2%    61.9%
+     50     0.0196      212      15       6           197       7.1%    71.4%
+    100     0.0099      394      17       4           377       4.3%    81.0%
+    200     0.0050      649      17       4           632       2.6%    81.0%
+
+==============================================================================
+8b. DECISION CURVE ANALYSIS — is the model worth using?
+==============================================================================
+  Net benefit = TP/n - (FP/n) x (p_t / (1 - p_t)), in units of
+  correctly-cancelled days per day, charging false alarms at the
+  exchange rate the threshold implies. Compared against the STRONG
+  persistence baseline (recent PM2.5 level), never the step
+  function (ANALYSIS_PROTOCOL rule 7).
+
+  --- ONSET  (prevalence 0.239%, 8 events) ---
+   threshold                  model NB    persistence NB   cancel-all  verdict
+      0.1667-0.00042 [-0.00090,-0.00006]          -0.00030     -0.19713  WORSE THAN DOING NOTHING
+      0.0909-0.00069 [-0.00155,-0.00012]          -0.00024     -0.09737  WORSE THAN DOING NOTHING
+      0.0476-0.00040 [-0.00092,+0.00003]          -0.00045     -0.04749  model ahead
+      0.0196-0.00028 [-0.00106,+0.00057]          -0.00059     -0.01756  model ahead
+      0.0099+0.00007 [-0.00080,+0.00117]           0.00001     -0.00759  model ahead
+
+  --- CONTINUATION  (prevalence 0.388%, 13 events) ---
+   threshold                  model NB    persistence NB   cancel-all  verdict
+      0.1667+0.00197 [-0.00039,+0.00638]           0.00209     -0.19535  persistence ahead
+      0.0909+0.00200 [-0.00079,+0.00661]           0.00245     -0.09574  persistence ahead
+      0.0476+0.00228 [-0.00054,+0.00702]           0.00224     -0.04593  model ahead
+      0.0196+0.00240 [-0.00064,+0.00791]           0.00210     -0.01605  model ahead
+      0.0099+0.00275 [-0.00066,+0.00803]           0.00210     -0.00608  model ahead
+
+  --- POOLED  (prevalence 0.625%, 21 events) ---
+   threshold                  model NB    persistence NB   cancel-all  verdict
+      0.1667+0.00226 [-0.00042,+0.00714]           0.00238     -0.19250  persistence ahead
+      0.0909+0.00229 [-0.00074,+0.00726]           0.00274     -0.09313  persistence ahead
+      0.0476+0.00287 [-0.00039,+0.00813]           0.00253     -0.04344  model ahead
+      0.0196+0.00329 [-0.00035,+0.00932]           0.00299     -0.01363  model ahead
+      0.0099+0.00394 [-0.00028,+0.01027]           0.00388     -0.00369  model ahead
+
+==============================================================================
+8b-2. PAIRED NET-BENEFIT DIFFERENCE (model - persistence)
+==============================================================================
+  Comparing two marginal curves is weak. The paired difference on
+  identical blocks is the test that answers 'should we use this?'
+
+  subset            r  threshold   mean diff                    95% CI  verdict
+  onset            10     0.0909    -0.00045      [-0.00111, +0.00003]  not distinguishable
+  onset            20     0.0476    +0.00005      [-0.00051, +0.00063]  not distinguishable
+  onset            50     0.0196    +0.00032      [-0.00061, +0.00119]  not distinguishable
+
+  pooled           10     0.0909    -0.00045      [-0.00107, +0.00003]  not distinguishable
+  pooled           20     0.0476    +0.00034      [-0.00048, +0.00146]  not distinguishable
+  pooled           50     0.0196    +0.00031      [-0.00060, +0.00119]  not distinguishable
+
+==============================================================================
+8c. LEAD-TIME DECAY — how far ahead is this usable?
+==============================================================================
+  Net benefit at r = 20 (threshold 0.0476), by horizon
+
+  horizon   subset            model NB   persistence NB     AUC
+  t+1       onset             -0.00024         -0.00004   0.686
+  t+1       pooled             0.00363          0.00382   0.880
+
+  t+2       onset             -0.00040         -0.00045   0.676
+  t+2       pooled             0.00287          0.00253   0.871
+
+  t+3       onset             -0.00031         -0.00048   0.649
+  t+3       pooled             0.00266          0.00220   0.853
+
+==============================================================================
+8d. BAYESIAN DECISION UNCERTAINTY
+==============================================================================
+  The plug-in rule compares a point probability to a threshold and
+  reports a decision as if it were certain. The posterior gives a
+  DISTRIBUTION per day, so we can report P(p > threshold) — the
+  probability the recommendation itself is right.
+
+  posterior predictive probabilities for 3,998 training days, 600 draws each
+
+  r =  10 (threshold 0.0909):  142 days flagged by the plug-in rule,   55 genuinely undecided (0.2 < P(p>t) < 0.8)
+  r =  20 (threshold 0.0476):  203 days flagged by the plug-in rule,   78 genuinely undecided (0.2 < P(p>t) < 0.8)
+  r =  50 (threshold 0.0196):  336 days flagged by the plug-in rule,  173 genuinely undecided (0.2 < P(p>t) < 0.8)
+
+  The eight highest-probability days at r = 20:
+  date           posterior mean p          95% credible  P(p > thr)
+  2015-09-25               0.9652      [0.9109, 0.9926]       1.000
+  2015-10-03               0.9576      [0.8909, 0.9893]       1.000
+  2015-09-24               0.9440      [0.8665, 0.9845]       1.000
+  2015-10-25               0.9415      [0.8592, 0.9854]       1.000
+  2015-10-01               0.9327      [0.8303, 0.9842]       1.000
+  2015-10-04               0.9286      [0.8574, 0.9746]       1.000
+  2015-10-05               0.9195      [0.8335, 0.9714]       1.000
+  2015-09-30               0.9181      [0.8028, 0.9805]       1.000
+
+  A day whose P(p > threshold) sits near 0.5 is a day the
+  plug-in rule calls confidently and the posterior does not.
+  Reporting that is the practical value of the Bayesian layer
+  in a decision context.
+==============================================================================
+STEP 8 COMPLETE — calibration gate PASSED
+==============================================================================

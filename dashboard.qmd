@@ -1,0 +1,242 @@
+---
+title: "Haze planning dashboard"
+jupyter: haze-early-warning
+toc: false
+page-layout: full
+format:
+  html:
+    css: dashboard.css
+---
+
+```{python}
+#| echo: false
+import json
+D = json.loads(open("data/dashboard_data.json").read())   # built by make_dashboard_data.py
+ojs_define(D=D)
+```
+
+```{ojs}
+//| echo: false
+V = D.V
+TEAL = "#0f766e"; SLATE = "#1f2937"; COAL = "#374151"; GREY = "#9ca3af"; LIGHT = "#d1d5db"; AMBER = "#b45309"
+fmt3 = x => x.toFixed(3)
+html`<div class="topstrip">
+  <div class="answer-line">A <b>planning aid, not a cancel rule</b>: the forecast ranks haze seasons well but cannot pick the bad days inside a season.</div>
+  <div class="chips">
+    <span class="chip">${V.onsets_total} episode onsets to test on</span>
+    <span class="chip">${V.episodes} episodes, not ${V.exceed_days} independent events</span>
+    <span class="chip warn">cost ratio r is hypothetical</span>
+  </div>
+</div>`
+```
+
+## A. Planning explorer
+
+```{ojs}
+//| echo: false
+MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"]
+viewof month = Inputs.select(MONTHS.map((m, i) => i + 1), {label: "Month", value: 9, format: i => MONTHS[i - 1]})
+viewof thr = Inputs.range([50, 300], {label: "PSI above", step: 10, value: 100})
+```
+
+```{ojs}
+//| echo: false
+days = D.daily.date.map((d, i) => ({date: d, year: +d.slice(0, 4), month: +d.slice(5, 7),
+                                     psi: D.daily.psi[i], fires: D.daily.fires[i]}))
+YEARS = Array.from(new Set(days.map(d => d.year)))
+byYear = YEARS.map(y => {
+  const m = days.filter(d => d.year === y && d.month === month)
+  if (m.length === 0) return {year: y, n: 0, share: null, any: null, fires: null, fireMissing: null}  // no coverage: blank
+  const above = m.filter(d => d.psi > thr).length
+  const obs = m.filter(d => d.fires !== null)
+  return {year: y, n: m.length, above, share: above / m.length, any: above > 0,
+          fires: obs.length ? obs.reduce((a, d) => a + d.fires, 0) / obs.length : null,
+          fireMissing: m.length - obs.length}
+})
+covered = byYear.filter(d => d.n > 0)
+allDays = covered.reduce((a, d) => a + d.n, 0)
+allAbove = covered.reduce((a, d) => a + d.above, 0)
+html`<div class="kpis">
+  <div class="kpi"><div class="kv">${allDays ? (100 * allAbove / allDays).toFixed(1) : "–"}%</div>
+    <div class="kl">of ${MONTHS[month - 1]} days had PSI above ${thr}<br>(${allAbove} of ${allDays} days)</div></div>
+  <div class="kpi"><div class="kv">${covered.filter(d => d.any).length} of ${covered.length}</div>
+    <div class="kl">years had at least one such day</div></div>
+</div>`
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width, height: 190, marginLeft: width < 500 ? 4 : 92, marginRight: 4, marginBottom: 36,
+  x: {type: "band", domain: YEARS, label: null, tickFormat: d => width < 500 ? `'${String(d).slice(2)}` : String(d)},
+  y: {domain: ["Days above", "Mean fires/day"], label: null, axis: width < 500 ? null : "left"},
+  color: {type: "linear", domain: [0, 1], range: ["#f0fdfa", TEAL]},
+  marks: [
+    // blank (no coverage) cells: hatched outline, never a zero-coloured cell
+    Plot.cell(byYear.filter(d => d.n === 0), {x: "year", y: () => "Days above", fill: "white", stroke: LIGHT, strokeDasharray: "3,3", inset: 2}),
+    Plot.cell(byYear.filter(d => d.n > 0), {x: "year", y: () => "Days above", fill: "share", stroke: LIGHT, inset: 2,
+      title: d => `${d.year}: ${d.above} of ${d.n} days above ${thr}`}),
+    Plot.text(byYear.filter(d => d.n > 0), {x: "year", y: () => "Days above", text: d => d.above,
+      fill: d => d.share > 0.5 ? "white" : SLATE, fontSize: width < 500 ? 9 : 12}),
+    Plot.cell(byYear.filter(d => d.fires === null), {x: "year", y: () => "Mean fires/day", fill: "white", stroke: LIGHT, strokeDasharray: "3,3", inset: 2}),
+    Plot.cell(byYear.filter(d => d.fires !== null), {x: "year", y: () => "Mean fires/day", fill: "#f3f4f6", stroke: LIGHT, inset: 2,
+      title: d => `${d.year}: mean ${Math.round(d.fires)} fire detections/day; ${d.fireMissing} unobserved day(s) left out`}),
+    Plot.text(byYear.filter(d => d.fires !== null), {x: "year", y: () => "Mean fires/day",
+      text: d => d.fires >= 1000 ? `${(d.fires / 1000).toFixed(1)}k` : Math.round(d.fires), fill: COAL, fontSize: width < 500 ? 8 : 11})
+  ]
+})
+```
+
+::: {.howto}
+**How to read this:** pick a month and a PSI level. The top row counts days above the level; the bottom row is mean fire detections a day. Each column is a year; the top number is the days in that month above the level (darker = a larger share of the month). Dashed empty cells mean no data for that month, not zero.
+:::
+::: {.source}
+Source: NEA via data.gov.sg (PSI), NASA FIRMS VIIRS (fire detections), `data/haze_daily.csv`. Record starts April 2014 and ends 27 October 2026.
+:::
+::: {.caveat}
+Caveat: unobserved fire days are left out, never counted as zero. 2026 fire counts come from a different satellite product after 1 July and are not directly comparable with earlier years.
+:::
+
+## B. What would an automatic cancel rule cost?
+
+```{ojs}
+//| echo: false
+viewof r = Inputs.range([1, 200], {label: "Cost ratio r (hypothetical)", value: 20, step: 1, transform: Math.log})
+```
+
+```{ojs}
+//| echo: false
+P = D.preds.p.map((p, i) => ({p, y: D.preds.y[i], onset: D.preds.onset[i], cont: D.preds.cont[i]}))
+YEARS_POOLED = V.pooled_days / 365.25        // derived: years of predictions
+YEARS_ONSET = V.onset_subset_days / 365.25   // derived: years in the onset subset
+rule = rr => {
+  const t = 1 / (1 + rr)
+  const flagged = P.filter(d => d.p > t)
+  const onsetSet = P.filter(d => !d.cont)
+  const onsetFlagged = onsetSet.filter(d => d.p > t)
+  return {t, flagged: flagged.length, falseAlarms: flagged.filter(d => d.y === 0).length,
+          caught: onsetFlagged.filter(d => d.onset).length, onsetFlagged: onsetFlagged.length}
+}
+cur = rule(r)
+// Build-time numbers are asserted in make_dashboard_data.py; the page re-checks itself here.
+selfCheck = Object.entries(D.log_check).every(([rr, L]) => {
+  const g = rule(+rr)
+  return g.onsetFlagged === L.onset_flagged && g.caught === L.onsets_caught &&
+         g.flagged === L.pooled_flagged && g.falseAlarms === L.pooled_false_alarms
+})
+html`<div class="kpis">
+  <div class="kpi"><div class="kv">${cur.t.toFixed(3)}</div><div class="kl">cancel when probability is above 1/(1+r)</div></div>
+  <div class="kpi"><div class="kv">${cur.flagged}</div><div class="kl">days flagged (all ${V.pooled_days.toLocaleString()} days)</div></div>
+  <div class="kpi"><div class="kv">${(cur.flagged / YEARS_POOLED).toFixed(1)}</div><div class="kl">flagged days per year <i>(derived)</i></div></div>
+  <div class="kpi"><div class="kv">${cur.caught} of ${V.onsets_total}</div><div class="kl">episode onsets caught</div></div>
+  <div class="kpi"><div class="kv">${cur.falseAlarms}</div><div class="kl">false alarms (flagged, no haze)</div></div>
+</div>
+<div class="check ${selfCheck ? "ok" : "bad"}">${selfCheck ? "✓ Counts at r = 5, 10, 20, 50, 100 match the run log (08_step8.txt)." : "⚠ Counts do NOT match the run log."}</div>`
+```
+
+```{ojs}
+//| echo: false
+curve = d3.range(0, 101).map(i => Math.exp(Math.log(1) + i / 100 * Math.log(200)))
+  .map(rr => ({r: rr, ...rule(rr), perYear: rule(rr).onsetFlagged / YEARS_ONSET}))
+Plot.plot({
+  width, height: 300, marginLeft: 48,
+  x: {type: "log", label: "Cancelled days per year, onset subset (derived) →", domain: [0.3, 120], ticks: [0.5, 1, 2, 5, 10, 20, 50, 100], tickFormat: "~g"},
+  y: {label: `↑ Onsets caught (of ${V.onsets_total})`, domain: [0, V.onsets_total], ticks: V.onsets_total},
+  marks: [
+    Plot.ruleY([V.onsets_total], {stroke: COAL, strokeDasharray: "4,3"}),
+    Plot.line(curve.filter(d => d.perYear > 0), {x: "perYear", y: "caught", stroke: GREY, strokeWidth: 2, curve: "step-after"}),
+    Plot.dot([{...cur, perYear: cur.onsetFlagged / YEARS_ONSET}].filter(d => d.perYear > 0),
+      {x: "perYear", y: "caught", r: 7, fill: TEAL, stroke: "white", strokeWidth: 2}),
+    Plot.text([{...cur, perYear: cur.onsetFlagged / YEARS_ONSET}].filter(d => d.perYear > 0),
+      {x: "perYear", y: "caught", text: d => `r = ${Math.round(r)}`, dx: 10, dy: -10, textAnchor: "start", fill: SLATE, fontWeight: "bold"})
+  ]
+})
+```
+
+::: {.howto}
+**How to read this:** r is how many cancelled days you would trade to avoid one missed haze day. Slide it right and the rule cancels more often; the dot shows how few episode onsets that buys.
+:::
+::: {.source}
+Source: rolling-origin predictions 2016 to 2025 (`data/predictions_h2.parquet`), computed in your browser; checked against `analysis/audit/runlogs/08_step8.txt`.
+:::
+::: {.caveat}
+Caveat: r is hypothetical, a value judgement, not data. Only `{ojs} V.onsets_total` onsets exist to test on, and a post-hoc audit found `{ojs} V.ozone_onsets` of them were ozone, not smoke.
+:::
+
+## C. 2026 replay
+
+```{ojs}
+//| echo: false
+R = D.replay.target.map((t, i) => ({date: new Date(t), target: t, issue: D.replay.issue[i],
+     model: D.replay.p_model[i], strong: D.replay.p_strong[i], clim: D.replay.p_clim[i],
+     y: D.replay.y[i], sealed: D.replay.sealed[i]}))
+viewof k = Inputs.range([0, R.length - 1], {label: "Day", step: 1, value: 0})
+viewof playing = Inputs.toggle({label: "Play"})
+```
+
+```{ojs}
+//| echo: false
+// Play button: steps the day slider forward every 0.4 s while on.
+{
+  if (!playing) { yield html`<span></span>`; return }
+  const input = viewof k
+  while (true) {
+    await Promises.delay(400)
+    input.value = (input.value + 1) % R.length
+    input.dispatchEvent(new Event("input", {bubbles: true}))
+    yield html`<span class="source">Playing…</span>`
+  }
+}
+```
+
+```{ojs}
+//| echo: false
+sel = R[k]
+thrR = 1 / (1 + r)
+html`<div class="kpis">
+  <div class="kpi"><div class="kv">${sel.target}</div><div class="kl">forecast for this day (issued ${sel.issue})</div></div>
+  <div class="kpi"><div class="kv">${fmt3(sel.model)}</div><div class="kl">model probability</div></div>
+  <div class="kpi"><div class="kv">${fmt3(sel.strong)}</div><div class="kl">strong persistence</div></div>
+  <div class="kpi"><div class="kv">${fmt3(sel.clim)}</div><div class="kl">climatology</div></div>
+  <div class="kpi"><div class="kv">${sel.y ? "PSI > 100" : "below 100"}</div><div class="kl">what actually happened</div></div>
+  <div class="kpi"><div class="kv ${sel.model > thrR ? "warnv" : ""}">${sel.model > thrR ? "Cancel" : "Go ahead"}</div><div class="kl">rule's call at r = ${Math.round(r)} (set in part B)</div></div>
+</div>`
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width, height: 340, marginLeft: 44,
+  x: {type: "utc", label: null},
+  y: {label: "↑ Probability PSI > 100 two days ahead", domain: [0, 1]},
+  color: {legend: true, domain: ["Model", "Strong persistence", "Climatology"], range: [TEAL, GREY, COAL]},
+  marks: [
+    Plot.ruleX(R.filter(d => d.y === 1), {x: "date", stroke: "#fde68a", strokeWidth: width < 500 ? 3 : 6}),
+    Plot.ruleY([thrR], {stroke: COAL, strokeDasharray: "4,3"}),
+    Plot.line(R, {x: "date", y: "clim", stroke: COAL, strokeWidth: 1.5, strokeDasharray: "2,3"}),
+    Plot.line(R, {x: "date", y: "strong", stroke: GREY, strokeWidth: 1.8}),
+    Plot.line(R, {x: "date", y: "model", stroke: TEAL, strokeWidth: 2.5}),
+    Plot.ruleX(R.filter(d => d.model > thrR), {x: "date", y1: 0, y2: 0.04, stroke: TEAL, strokeWidth: 3}),
+    Plot.ruleX([sel], {x: "date", stroke: SLATE, strokeWidth: 1}),
+    Plot.dot([sel], {x: "date", y: "model", r: 6, fill: TEAL, stroke: "white", strokeWidth: 2}),
+    Plot.ruleX([new Date("2026-10-01")], {stroke: GREY, strokeDasharray: "2,2"}),
+    Plot.text([new Date("2026-10-01")], {x: d => d, y: 0.97, text: () => "sealed holdout ends", textAnchor: "end", dx: -4, fill: COAL, fontSize: width < 500 ? 8 : 11})
+  ]
+})
+```
+
+::: {.howto}
+**How to read this:** move the day slider (or press Play). Yellow bands are days that actually went above PSI 100; small teal ticks at the bottom are days the rule would cancel at the r chosen in part B.
+:::
+::: {.source}
+Source: `data/october_predictions_h2.parquet` (sealed holdout to 30 September, then the October extension). Dates are the day being forecast.
+:::
+
+```{ojs}
+//| echo: false
+html`<div class="caveat-box">Every holdout event falls after the 1 July fire-product switch, and within September the model's AUC is ${fmt3(V.auc_sep_model)} against climatology's ${fmt3(V.auc_sep_clim)}, so flagging all ${V.sep_flagged_r20} September days is the rule failing to discriminate, not succeeding.</div>`
+```
+
+::: {.source}
+All numbers on this page are computed from files in `data/` (built by `make_dashboard_data.py`, checked by `make_numbers.py`). Counts: `{ojs} V.onsets_total` onsets, `{ojs} V.episodes` episodes, not `{ojs} V.exceed_days` independent events.
+:::

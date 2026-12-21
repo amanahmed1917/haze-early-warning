@@ -1,0 +1,126 @@
+panel: (4566, 97)   2014-04-01 .. 2026-09-30
+
+1. SHAPE AND INDEX
+  [PASS] row count equals expected analysis days  — 4566 vs 4566
+  [PASS] index is unique, sorted, daily, no gaps
+  [PASS] starts at ANALYSIS_START (lags built before trimming, flag 12)
+
+2. TRAIN / EMBARGO / HOLDOUT SPLIT
+       train     4,290 rows
+       embargo       3 rows
+       holdout     273 rows
+  [PASS] embargo is exactly max(horizon) days  — 3 days
+  [PASS] no training target falls inside the holdout year  — furthest training target 2025-12-31
+  [PASS] holdout begins exactly at HOLDOUT_START
+
+3. EVENT COUNTS RECONCILE WITH THE SOURCE TABLE
+  [PASS] h=1: exceedance targets reconcile  — 91 targets vs 91 source − 0 unreachable
+  [PASS] h=2: exceedance targets reconcile  — 91 targets vs 91 source − 0 unreachable
+  [PASS] h=3: exceedance targets reconcile  — 91 targets vs 91 source − 0 unreachable
+       events per split (h=2):
+         train      76 events of 4,290 rows (1.77%)
+         holdout    15 events of 273 rows (5.54%)
+
+4. SETUP A / SETUP B SEPARATION (flag 14)
+  [PASS] no oracle (b_) column leaked into the Setup A predictor list
+  [PASS] no target (y_) column leaked into the Setup A predictor list
+       Setup A predictors 60 | oracle 9 | targets 27
+
+5. MISSINGNESS — every hole must have a known cause
+       sg_blh                        181
+       fxa_sumatra_s6                123
+       fires_sumatra_s6              123
+       fires_kalimantan_s6           123
+       fxa_kalimantan_s6             123
+       fxa_kalimantan                 93
+       nofire_sumatra                 89
+       nofire_kalimantan              89
+       fires_kalimantan_w0_3          83
+       fires_sumatra_w4_7             83
+       fires_sumatra_w0_3             83
+       fires_sumatra_prereg           83
+       fxa_sumatra_prereg             83
+       fxa_sumatra                    83
+       fires_total_w4_7               83
+       fires_kalimantan_w4_7          83
+       fires_total_w0_3               83
+       fires_sumatra_w8_14            81
+       fires_kalimantan_w8_14         81
+       fires_total_w8_14              81
+       fires_kalimantan_prereg        61
+       fxa_kalimantan_prereg          61
+       align_sumatra                  55
+       align_kalimantan_s6            55
+       align_sumatra_s6               55
+       align_kalimantan               41
+       logpm25_delta                   1
+       accounted for (each VERIFIED, not assumed from the name):
+         blh product gap        1
+         fire outage windows    13
+         nofire indicators      2  (NaN == outage exactly)
+         alignment windows      4  (NaN only if window fully unobserved)
+         fxa products           6  (NaN == union of inputs)
+         first-row difference   1
+  [PASS] every missing value traces to a known, verified cause
+
+6. FIRE-WINDOW NaN MATCHES THE OUTAGE RECORD
+       blanked fire days inside the panel window : 89
+       rows with NaN fires_total_w0_3            : 83
+  [PASS] a 4-day window at 60% coverage tolerates 1 blank day, not 2  — 83 NaN rows from 89 blanked days
+  [PASS] coverage column for sumatra lies in [0,1]
+  [PASS] coverage column for kalimantan lies in [0,1]
+
+7. NO CONSTANT OR DEGENERATE PREDICTORS
+  [PASS] no constant predictor  — []
+  [PASS] no zero-variance predictor  — []
+
+8. COLLINEARITY — total vs corridor fire columns
+       fires_total_* is a deterministic blend of the two corridor
+       columns. Using them together would be near-collinear.
+       w0_3: R2 of total on (sumatra, kalimantan) = 0.9846   VIF ~ 65
+       w4_7: R2 of total on (sumatra, kalimantan) = 0.9842   VIF ~ 63
+       w8_14: R2 of total on (sumatra, kalimantan) = 0.9882   VIF ~ 85
+       -> USE ONE OR THE OTHER, never both. Recorded in SPEC §4.
+
+9. PERSISTENCE STRUCTURE IS PLAUSIBLE
+       corr(logPM2.5 today, logPM2.5 t+1) = 0.787
+       corr(logPM2.5 today, logPM2.5 t+2) = 0.666
+       corr(logPM2.5 today, logPM2.5 t+3) = 0.607
+  [PASS] autocorrelation decays with horizon  — 0.787 -> 0.607
+  [PASS] 1-day autocorrelation is high but not degenerate  — 0.787
+
+10. LEAKAGE CANARY — predictor/target correlations
+       A Setup A predictor correlating MORE with a distant target
+       than with a near one would imply it is reading the future.
+  [PASS] no predictor correlates more strongly with t+3 than t+1
+       strongest |corr| with y_logpm25_h1:
+         logpm25_t                   0.787
+         logpm25max_t                0.759
+         logpm25_w0_2                0.754
+         pm25_t                      0.707
+         psi_t                       0.674
+         fires_sumatra_w0_3          0.579
+  [PASS] no Setup A predictor is implausibly correlated with the target  — max logpm25_t = 0.787
+
+11. ORACLE COLUMNS DO BEHAVE LIKE ORACLES
+       h=1: rain on day t  r=-0.243 | rain on target day r=-0.250
+       h=3: rain on day t  r=-0.202 | rain on target day r=-0.250
+  [PASS] target-day rain beats issue-day rain (as an oracle must)
+
+12. SEASON TERMS
+  [PASS] harmonic 1 has unit amplitude
+  [PASS] harmonic 2 has unit amplitude
+  [PASS] harmonic-1 (sin,cos) pair separates Jan from Jul near-antipodally  — separation 1.976 of a maximum 2.0
+  [PASS] months three apart are roughly orthogonal, not antipodal  — Jan vs Apr separation 1.379
+  [PASS] burning-season peak (Sep) is distinct from its opposite (Mar)  — separation 1.977
+
+13. REGION PANEL (hierarchical use only, flag 1)
+  [PASS] region panel is national days x 5 regions  — 22,830
+  [PASS] all five regions present
+       region-day exceedance targets (h=2): {'central': 63.0, 'east': 63.0, 'north': 62.0, 'south': 68.0, 'west': 71.0}
+       national-day exceedance targets      : 91
+  [PASS] region-day events exceed national-day events (they must)  — 327 region-days vs 91 days
+
+============================================================================
+ALL CHECKS PASSED
+============================================================================

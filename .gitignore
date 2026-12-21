@@ -1,0 +1,22 @@
+# Python environment and caches
+.venv/
+__pycache__/
+
+# Secrets and environment files (never public)
+.secrets
+.secrets/
+*.env*
+
+# Quarto build output
+.quarto/
+_site/
+
+# Large or private media
+*.m4a
+*.zip
+
+# macOS
+.DS_Store
+
+/.quarto/
+**/*.quarto_ipynb

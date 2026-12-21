@@ -1,0 +1,32 @@
+---
+title: "Haze early warning for Singapore schools"
+jupyter: haze-early-warning
+toc: false
+---
+
+```{python}
+#| include: false
+from _numbers import V, S, SRC, f1, f3, n, src
+```
+
+::: {.answer}
+**Can schools get useful advance warning of unhealthy haze?** Yes for the season, no for the day. The forecast works as a **probability-based planning aid, not an automatic cancel rule**: it ranked the 2026 season well (AUC `{python} f3(V["auc_holdout_model"])`), but inside September it could not tell bad days from good ones (AUC `{python} f3(V["auc_sep_model"])`).
+:::
+
+![](figures/07_holdout_2026_timeline.png){fig-alt="2026 forecast probabilities against actual haze days."}
+
+## Read more
+
+- **[Report](report.qmd)**: the full answer in plain English, with methods in the appendix.
+- **[Slides](slides.qmd)**: the story in 10 slides ([PDF](slides.pdf)).
+- **[Dashboard](dashboard.qmd)**: explore the seasons, the cost trade-off and the 2026 replay yourself.
+- **Code and data**: the GitHub repository; every number is checked against the run logs by `make_numbers.py`.
+
+## In numbers
+
+- `{python} n(V["record_days"])` days of data, 2014 to 2026
+- `{python} V["exceed_days"]` unhealthy days, forming only `{python} V["episodes"]` episodes
+- Two-day AUC: model `{python} f3(V["auc_model"])`, today's air alone `{python} f3(V["auc_strong_persist"])`
+- `{python} V["ozone_onsets"]` of `{python} V["onsets_total"]` episode onsets were ozone, not smoke
+
+Tools: Python (pandas, statsmodels, scikit-learn, PyMC), matplotlib, Quarto. Originated as SMU IS630 coursework.

@@ -1,0 +1,94 @@
+
+==============================================================================
+A3.1  IS THE CROSSOVER ARITHMETIC RIGHT, AND WHAT DOES 'N FIRES/DAY' MEAN?
+==============================================================================
+  align_sumatra_s6   coef = -0.20689
+  fxa_sumatra_s6     coef = +0.07337
+  effect of alignment = a + b*F  where F = fires_sumatra_s6
+  zero at F = -a/b = 2.81976
+  reported crossover = expm1(-a/b) = 15.77
+
+  BUT WHAT IS F? build_panel line: lag_window_mean(np.log1p(fc), 0, 1)
+  F = MEAN over lags 0 and 1 of log1p(daily count), NOT log1p(mean count).
+  So expm1(F) recovers the GEOMETRIC-style mean of (1+count) minus 1,
+  i.e. 'about 16 fires/day sustained over two days', which is what we say.
+  If the two days differ, the arithmetic mean count is HIGHER than expm1(F):
+     counts ( 22, 22) -> F=3.1355 -> expm1(F)=  22.0  arithmetic mean= 22.0
+     counts (  0, 70) -> F=2.1313 -> expm1(F)=   7.4  arithmetic mean= 35.0
+     counts (  5, 60) -> F=2.9513 -> expm1(F)=  18.1  arithmetic mean= 32.5
+     counts ( 10, 40) -> F=3.0557 -> expm1(F)=  20.2  arithmetic mean= 25.0
+  VERDICT: the number is correct but the UNIT must be stated as a two-day
+  log-mean, not a raw daily count. Wording fix required in SPEC and report.
+
+==============================================================================
+A3.2  BOOTSTRAP CI FOR THE CROSSOVER (never previously reported)
+==============================================================================
+  1200 valid block-bootstrap replicates
+  crossover point estimate 15.8 fires/day
+  95% block-bootstrap CI   [7.4, 28.7]
+  median 15.6
+  -> the crossover is a REAL feature but its LOCATION is imprecise. Reporting
+     the point estimate without this interval overstates precision.
+
+==============================================================================
+A3.3  THE ALIGNMENT-WINDOW MISMATCH
+==============================================================================
+  Step 6 revised the FIRE windows from the prewhitened CCF:
+     sumatra fires lags (0,1), kalimantan fires lags (1,2)
+  The ORIGINAL build averaged alignment over the geometric windows:
+     sumatra align lags (1, 2), kalimantan align lags (3, 5)
+  so fxa_sumatra_s6 was fires(lags 0-1) x alignment(lags 1-2): the wind was
+  offset from the emission it carries. CORRECTED: the primary model now uses
+  alignment over the SAME lags as the fires (align_sumatra_s6, lags 0-1).
+
+  align window          n  align coef   fxa coef    fxa HAC p  crossover      R2
+  lags (1, 2)       3,998     -0.2146     0.0693    3.581e-06       21.1  0.4829  <- original build (superseded)
+  lags (0, 1)       3,998     -0.2069     0.0734    5.511e-07       15.8  0.4843  <- PRIMARY: matched to fire window
+  lags (0, 0)       3,998     -0.1307     0.0522    1.158e-06       11.2  0.4801
+  lags (0, 2)       3,998     -0.2428     0.0817    1.381e-06       18.6  0.4854
+  lags (2, 3)       3,998     -0.1691     0.0542    1.623e-04       21.6  0.4780
+
+  -> the finding SURVIVES every window. The matched window (0,1) gives a
+     similar p-value; only the crossover location moves, so the mismatch did not
+     create the result. The inconsistency has been corrected; the original
+     window is reported here as a sensitivity.
+
+==============================================================================
+A3.4  THE BOUNDARY-LAYER-HEIGHT SIGN PROBLEM
+==============================================================================
+  sg_blh coefficient +0.4830 (km), HAC p 6.335e-06
+  Local-emission intuition says DEEPER boundary layer = MORE dilution = LOWER PM2.5.
+  We get the opposite sign, strongly. Two competing explanations:
+    (H1) artefact/confounding - dry fire-season days are both sunnier and hazier
+    (H2) ENTRAINMENT - transboundary smoke arrives ALOFT (~0.8-2 km); a deeper
+         mixed layer reaches up into the plume and mixes it DOWN to the surface.
+  H2 makes a sharp testable prediction H1 does not: the BLH effect should be
+  POSITIVE when there is elevated smoke to entrain and ~ZERO when there is not.
+
+  subset                                  n  sg_blh coef       HAC p
+  LOW fire days (bottom 75%)          2,998       0.5779   1.194e-06
+  HIGH fire days (top 25%)            1,000       0.4143   6.175e-02
+
+  Also test the interaction directly in the full model:
+     sg_blh             +0.2780  HAC p 1.380e-01
+     blh_x_fires        +0.0760  HAC p 1.626e-01
+
+==============================================================================
+A3.5  HAC LAG SENSITIVITY (research: rule of thumb gives 9, we used 14)
+==============================================================================
+  T = 3,998
+  Newey-West 1994 start   floor(4*(T/100)^(2/9)) = 9
+  Stock-Watson            0.75*T^(1/3)          = 11.90
+  we used                 NEWEY_WEST_MAXLAGS    = 14
+
+   maxlag  fires_sumatra_  align_sumatra_  fxa_sumatra_s6         sg_rain          sg_blh             oni
+    naive        1.56e-93        1.88e-14        8.24e-26        4.85e-35        3.75e-09        4.56e-12
+        5        2.30e-40        3.62e-07        4.16e-09        9.51e-25        7.38e-07        1.67e-04
+        9        7.63e-33        3.37e-06        1.08e-07        2.47e-23        2.74e-06        1.16e-03
+       12        1.18e-29        7.57e-06        3.40e-07        1.02e-22        4.91e-06        2.54e-03
+       14        4.29e-28        1.08e-05        5.51e-07        1.92e-22        6.34e-06        3.76e-03
+       21        1.29e-24        2.54e-05        2.16e-06        1.25e-21        1.66e-05        9.40e-03
+       30        7.29e-22        5.69e-05        8.32e-06        3.52e-20        4.04e-05        1.90e-02
+
+  -> every conclusion is stable from maxlag 5 to 30. maxlag=14 is conservative
+     relative to the 9 the rule of thumb gives, which is the safe direction.

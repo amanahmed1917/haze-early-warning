@@ -1,0 +1,173 @@
+---
+title: "Can Singapore schools get useful advance warning of haze?"
+jupyter: haze-early-warning
+---
+
+```{python}
+#| include: false
+from _numbers import V, S, SRC, f1, f3, n, src, D_START, D_END
+```
+
+::: {.lead}
+A two-day forecast tested on data from `{python} D_START` to `{python} D_END`, including a sealed 2026 season.
+:::
+
+::: {.answer}
+**Recommendation: use the forecast as a probability-based planning aid, not as an automatic rule that cancels outdoor activities.**
+
+The model ranks *seasons* well. It cannot rank *individual days* within a season. In the sealed 2026 test it scored AUC `{python} f3(V["auc_holdout_model"])` across the year, but only `{python} f3(V["auc_sep_model"])` inside September, where every haze day fell. That is worse than a coin toss (0.5).
+:::
+
+## The answer in four points
+
+1. **The risk is seasonal and predictable.** PM2.5 and Indonesian fire counts both peak in September. A school can plan for a risky September months ahead.
+2. **Fires do drive the haze, with a short delay.** `{python} S["lag"]`. Wind from Sumatra raises PM2.5 only once fires pass about `{python} round(V["crossover"])` a day (95% interval `{python} round(V["crossover_lo"])` to `{python} round(V["crossover_hi"])`).
+3. **Two days ahead, the model is no better than today's air quality.** Its AUC is `{python} f3(V["auc_model"])`, against `{python} f3(V["auc_strong_persist"])` for a simple model that only knows today's PM2.5.
+4. **As a cancel rule it does not pay.** `{python} S["decision_rule"]`
+
+## Why it matters
+
+When the Pollutant Standards Index (PSI) goes above 100, air is in the "unhealthy" band and schools cut back outdoor activity. A warning two days ahead would let a school move a sports day or a field trip in time. This project asks whether such a warning can be made from data that is free and public.
+
+## The data
+
+The record runs from 1 April 2014 to 30 September 2026: `{python} n(V["record_days"])` days (`{python} n(V["record_days_ext"])` with an October 2026 extension). Each day has Singapore's air quality from NEA, satellite fire detections over Sumatra and Kalimantan from NASA FIRMS, and weather from the ERA5 reanalysis.
+
+On `{python} V["exceed_days"]` of those days the PSI went above 100. But they came in clusters: they form only **`{python} V["episodes"]` episodes**. So the honest sample size for "a haze event" is `{python} V["episodes"]`, not `{python} V["exceed_days"]`.
+
+![](figures/02_episode_timeline.png){fig-alt="Daily PSI 2014 to 2026 with the episodes above 100 marked, and a bar for each episode's length."}
+
+## What drives the haze
+
+A shared seasonal peak is not evidence on its own: anything that rises in September will look related.
+
+![](figures/01_monthly_pm25_fires.png){fig-alt="Monthly mean PM2.5 and fire counts, both peaking in September."}
+
+So we removed each series' own day-to-day persistence (prewhitening) and asked at which delay fires and PM2.5 still move together. Sumatra, the closer source, lines up on the same day; Kalimantan one day later.
+
+![](figures/03_fire_pm25_lag.png){fig-alt="Correlation between fires and PM2.5 by lag; Sumatra peaks at lag 0, Kalimantan at lag 1."}
+
+Wind matters only when there is smoke to carry. With few fires, wind from Sumatra brings cleaner air; past about `{python} round(V["crossover"])` fires a day it brings smoke. The crossover is real but its exact location is uncertain, so the interval is shown.
+
+![](figures/04_wind_crossover.png){fig-alt="Effect of wind alignment on PM2.5 against fire counts, crossing zero near 16 fires a day."}
+
+## Can we forecast two days ahead?
+
+We trained a forecasting model one year at a time (always predicting a year it had not seen) and compared it with two simple benchmarks: the calendar alone, and today's air quality alone.
+
+![](figures/05_two_day_auc.png){fig-alt="AUC of three forecasts: strong persistence 0.883, model 0.871, climatology 0.820."}
+
+The model's pooled score of `{python} f3(V["auc_model"])` is also flattering: scoring each year separately and averaging gives `{python} f3(V["auc_fold_mean"])`. Most of what the model knows is "is there haze today?", which the simple benchmark already knows.
+
+## Would an automatic cancel rule work?
+
+A rule needs a trade-off: how many cancelled days would you accept to avoid one missed haze day? We call that ratio *r*. **r is hypothetical**: it is a school's value judgement, not something the data can tell us. The rule cancels when the forecast probability is above 1/(1 + r).
+
+![](figures/06_cost_ratio_tradeoff.png){fig-alt="Cancelled days per year against onsets caught, for cost ratios from 2 to 200."}
+
+`{python} S["decision_rule"]`
+
+The question that matters to a school is the first day of an episode (the *onset*): later days are obvious from today's air. There were only `{python} V["onsets_total"]` testable onsets, and a post-hoc audit found that `{python} V["ozone_onsets"]` of them were not smoke at all.
+
+![](figures/09_ozone_onsets.png){fig-alt="The eight onset days; four had PM2.5 below 40 and were driven by ozone."}
+
+`{python} S["ozone"]`. On the `{python} V["onsets_total"] - V["ozone_onsets"]` real haze onsets the model's AUC is `{python} f3(V["auc_haze_onsets_model"])` (strong persistence `{python} f3(V["auc_haze_onsets_persist"])`), but `{python} V["onsets_total"] - V["ozone_onsets"]` events are far too few to rely on.
+
+## The sealed 2026 test
+
+The 2026 season was locked away before any model was built and opened once. It held `{python} V["holdout_days"]` scored days and `{python} V["holdout_events"]` haze days, all in September.
+
+![](figures/07_holdout_2026_timeline.png){fig-alt="Daily model and persistence probabilities, Aug to Oct 2026, with actual haze days and the rule's calls."}
+
+Over the year, the model looks excellent (AUC `{python} f3(V["auc_holdout_model"])`). But the calendar-only baseline scores higher across 2026: `{python} f3(V["auc_holdout_clim"])`, above the model's `{python} f3(V["auc_holdout_model"])`, because "September is risky" was all it took. Inside September, where a school actually has to decide, no method could tell the bad days from the others:
+
+![](figures/08_calendar_effect.png){fig-alt="Whole-year AUC near 0.96 drops below 0.6 for every method inside September."}
+
+The rule flagged all `{python} V["sep_flagged_r20"]` of `{python} V["sep_days"]` September forecasts at r = 20. That is not success: a rule with no OFF state is not discriminating.
+
+::: {.caveat}
+**Caveat on 2026 fire data.** From 1 July 2026 the fire data comes from NASA's near-real-time product, filtered with a static mask instead of NASA's own type flag. Every 2026 holdout event falls after that switch, so its effect cannot be tested. See `data/DATA_DICTIONARY.md`.
+:::
+
+## What to tell a school
+
+- **Plan for September.** The seasonal risk is real and visible months ahead; build slack into September outdoor plans.
+- **Watch the probability, don't automate the decision.** A rising probability is a reason to prepare a fallback, not to cancel automatically.
+- **Today's air is most of the signal.** For the next two days, today's PSI is nearly as informative as the full model.
+
+### Limits
+
+- Only `{python} V["episodes"]` episodes and `{python} V["onsets_total"]` testable onsets in training: small samples for any claim about onsets.
+- PSI above 100 can be driven by ozone, which a fire-and-wind model cannot predict.
+- One sealed season (2026) is one season.
+- The cost ratio r is hypothetical throughout.
+
+An [interactive dashboard](dashboard.qmd) (planning explorer, cost-ratio slider and a 2026 replay) accompanies this report.
+
+---
+
+# Appendix: methods in plain English
+
+## A. The regression: what drives PM2.5?
+
+**What it is.** A linear regression predicts the log of daily PM2.5 from fire counts in Sumatra and Kalimantan, wind alignment toward Singapore (and its interaction with fires), local rain, wind speed, boundary-layer height, the seasonal cycle and the El Niño index. The specification was written down before fitting.
+
+**What it found.** It explains `{python} f1(100 * V["r2"])`% of the day-to-day variation (R² = `{python} V["r2"]`, n = `{python} n(V["n_regression"])` training days).
+
+**Why the standard errors are adjusted.** Today's PM2.5 is strongly tied to yesterday's, so the days are not independent. Ordinary standard errors would overstate certainty. We use HAC (heteroskedasticity- and autocorrelation-consistent) errors, which are on average `{python} V["hac_ratio"]` times wider than the naive ones (`{python} src("hac_ratio")`).
+
+**The crossover.** The effect of wind alignment is *a + b × fires*. Setting it to zero gives the fire level where wind switches from cleaning to polluting: about `{python} f1(V["crossover"])` fires a day, with a block-bootstrap 95% interval of `{python} V["crossover_lo"]` to `{python} V["crossover_hi"]` (`{python} src("crossover_lo")`). "Fires a day" here is a two-day average on the log scale.
+
+## B. The forecasting model: will PSI exceed 100 in two days?
+
+**What it is.** A logistic regression gives a probability between 0 and 1. A penalty (L1, "lasso") drops predictors that do not help, chosen afresh inside every training window.
+
+**How it was tested.** *Rolling origin*: train on all years before year Y, predict year Y, move forward one year. The model never sees the year it is scored on. The 2026 season was sealed and opened once at the end.
+
+**How it is scored.** *AUC* is the chance that a randomly chosen haze day gets a higher probability than a randomly chosen clear day: 0.5 is a coin toss, 1 is perfect ranking.
+
+| Two days ahead, training years 2016–2025 | AUC | Source |
+|---|---|---|
+| Model (pooled over years) | `{python} f3(V["auc_model"])` | `{python} src("auc_model")` |
+| Model (mean of yearly scores, `{python} V["n_scorable_folds"]` scorable years) | `{python} f3(V["auc_fold_mean"])` | `{python} src("auc_fold_mean")` |
+| Strong persistence (today's PM2.5 and exceedance only) | `{python} f3(V["auc_strong_persist"])` | `{python} src("auc_strong_persist")` |
+| Seasonal climatology (calendar only) | `{python} f3(V["auc_clim"])` | `{python} src("auc_clim")` |
+| Plain persistence (rate of tomorrow-given-today) | `{python} f3(V["auc_plain_persist"])` | `{python} src("auc_plain_persist")` |
+
+| Sealed 2026 holdout | Whole year | Inside September |
+|---|---|---|
+| Model | `{python} f3(V["auc_holdout_model"])` | `{python} f3(V["auc_sep_model"])` |
+| Strong persistence | `{python} f3(V["auc_holdout_strong"])` | `{python} f3(V["auc_sep_strong"])` |
+| Climatology | `{python} f3(V["auc_holdout_clim"])` | `{python} f3(V["auc_sep_clim"])` |
+| Weak persistence | `{python} f3(V["auc_holdout_weak"])` | not reported |
+
+**The decision rule.** Cancel when probability > 1/(1 + r). Counts for each r are asserted against `{python} src("r20_flagged")` when the charts are drawn.
+
+## C. Bayesian models (not re-run here)
+
+The original project also fitted three Bayesian models in PyMC. They take 30 to 40 minutes, so this repository reports their logged results rather than re-running them.
+
+**What "Bayesian" adds, plainly.** Instead of one best estimate, each quantity gets a full distribution of plausible values. That lets us say things like "the probability that the Sumatran fire effect is positive is `{python} f3(V["bayes_pdir_fires_sumatra"])`", which ordinary regression cannot.
+
+| Result | Value | Source |
+|---|---|---|
+| Credible intervals vs confidence intervals (width) | `{python} V["bayes_ci_width_ratio"]`× | `{python} src("bayes_ci_width_ratio")` |
+| P(Sumatran fire effect > 0) | `{python} f3(V["bayes_pdir_fires_sumatra"])` | `{python} src("bayes_pdir_fires_sumatra")` |
+| P(fires × wind effect > 0) | `{python} f3(V["bayes_pdir_fxa_sumatra"])` | `{python} src("bayes_pdir_fxa_sumatra")` |
+| P(Kalimantan fire effect > 0) | `{python} f3(V["bayes_pdir_fires_kalimantan"])` | `{python} src("bayes_pdir_fires_kalimantan")` |
+| Longest haze run: observed vs model-simulated mean | `{python} V["bayes_ppc_run_obs"]` vs `{python} V["bayes_ppc_run_rep"]` days | `{python} src("bayes_ppc_run_obs")` |
+| Between-region spread of baselines (SD, log-odds) | `{python} V["bayes_region_sd"]` | `{python} src("bayes_region_sd")` |
+| Fire effect by region: west / south / east / central / north | `{python} V["bayes_fire_slope_west"]` / `{python} V["bayes_fire_slope_south"]` / `{python} V["bayes_fire_slope_east"]` / `{python} V["bayes_fire_slope_central"]` / `{python} V["bayes_fire_slope_north"]` | `{python} src("bayes_fire_slope_west")` |
+| P(west responds more to Sumatran fires than north) | `{python} f3(V["bayes_p_west_gt_north"])` | `{python} src("bayes_p_west_gt_north")` |
+| Smoke-regime PM2.5 vs baseline regime | `{python} V["bayes_regime_ratio"]`× | `{python} src("bayes_regime_ratio")` |
+| Mean P(smoke regime) in the busiest fire quartile | `{python} f3(V["bayes_regime_busiest_q"])` | `{python} src("bayes_regime_busiest_q")` |
+
+**Partial pooling, plainly.** Singapore's five regions each have few haze days. Fitting each separately gives wild answers; fitting one national model hides real differences. Partial pooling estimates each region while letting it borrow strength from the others, and estimates how much to borrow.
+
+**Regimes, plainly.** A two-regime model assumes most days are "normal air" and some are "smoke air", and estimates which is which:
+
+![](figures/10_bayes_smoke_regime.png){fig-alt="Share of days in the smoke regime by year."}
+
+## D. How every number here was checked
+
+Every figure on this page is read from `data/headline_numbers.json`. The script `make_numbers.py` finds each number on a line of the final run logs (`analysis/audit/runlogs/`), checks it against the claim, and recomputes it from the data files where possible. A number is used only if it passes. Figures marked *derived* are arithmetic on logged numbers, with the formula and inputs recorded.

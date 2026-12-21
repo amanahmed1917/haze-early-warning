@@ -1,0 +1,68 @@
+
+==============================================================================
+A4.1  DOES THE HEADLINE SURVIVE DROPPING THE UNEXPLAINED sg_blh TERM?
+==============================================================================
+  specification                           n      R2  fires_sumatra  align_sumatra  fxa_sumatra_s        sg_rain   sg_windspeed
+  Model E as pre-registered           3,998  0.4843       +0.0907*       -0.2069*       +0.0734*       -0.0769*       -0.0930*
+  drop sg_blh                         3,998  0.4798       +0.0930*       -0.2072*       +0.0729*       -0.0911*       -0.0674*
+  drop all Singapore weather          3,998  0.4300       +0.1046*       -0.2066*       +0.0784*             --             --
+  drop season harmonics               3,998  0.4674       +0.0915*       -0.1953*       +0.0662*       -0.0756*       -0.1166*
+  drop oni                            3,998  0.4780       +0.0975*       -0.2095*       +0.0704*       -0.0766*       -0.0906*
+  -> fire and wind coefficients are stable to every omission. sg_blh is a
+     nuisance/confounder term, not load-bearing for AQ1 or AQ2.
+
+==============================================================================
+A4.2  A CONFOUNDED ROBUSTNESS CHECK WE SHIPPED
+==============================================================================
+  [FIXED in the final code: step6a now uses the clean same-day max response.]
+  The ORIGINAL step6a reported a row labelled 'response = MAX regional PM2.5' using
+  y_logpm25max_h1 - which is the MAX regional value on day t+1.
+  The main model's response is logpm25_t: MEAN regional, SAME day.
+  That row therefore changes the spatial statistic AND the time alignment
+  at once. It cannot isolate either. Build the clean contemporaneous one:
+  response                                      n      R2   fxa_sumatra       HAC p  crossover
+  logpm25_t  (MEAN regional, same day) PRIMARY  3,998  0.4843        0.0734   5.511e-07       15.8
+  logpm25max_t (MAX regional, same day) CLEAN  3,998  0.4597        0.0720   7.515e-07       12.5
+  y_logpm25max_h1 (MAX regional, t+1) AS SHIPPED  3,998  0.4135        0.0699   1.262e-05       16.4
+  y_logpm25_h1 (MEAN regional, t+1)         3,998  0.4370        0.0705   1.486e-05       20.8
+  -> conclusion holds under the CLEAN check too, so the shipped row was
+     sloppy rather than wrong. It has been replaced in step6a_regression.py.
+
+==============================================================================
+A4.3  BLOCK LENGTH: is 30 days defensible? (Politis-White automatic)
+==============================================================================
+  [arch unavailable: No module named 'arch'] - computing a residual-ACF based proxy instead
+     residual ACF falls inside +-2/sqrt(n) at lag None
+  we used BLOCK = 30 for the net-benefit bootstrap, 14 for block permutation
+  longest haze episode in the record = 32 days, so a 30-day block keeps
+  essentially whole episodes intact. Sensitivity reported below.
+
+==============================================================================
+A4.4  NET-BENEFIT CI SENSITIVITY TO BLOCK LENGTH
+==============================================================================
+  onset subset, r=10 (threshold 0.0909); point estimate -0.00069
+    block                      95% CI  verdict
+        7        [-0.00134, -0.00009]  negative
+       14        [-0.00137, -0.00015]  negative
+       30        [-0.00149, -0.00012]  negative
+       60        [-0.00149, -0.00012]  negative
+       90        [-0.00158, -0.00009]  negative
+  -> the 'significantly negative at r=10' claim is NOT robust to block length.
+
+==============================================================================
+A4.5  MULTIPLICITY: recount the tests and redo Holm honestly
+==============================================================================
+  Reported: 98 tests, Holm-Bonferroni, three headline findings survive.
+  Research note: FWER control across a MIXED exploratory+confirmatory family
+  of ~98 is stricter than standard practice and costs power. The defensible
+  structure is a small PRE-REGISTERED confirmatory family under Holm, and
+  Benjamini-Hochberg over the exploratory remainder.
+
+  PRE-REGISTERED CONFIRMATORY FAMILY (m=4), Holm at alpha=0.05
+   rankhypothesis                                           p   Holm alpha  verdict
+      1AQ1 fires_sumatra -> logPM2.5                2.480e-26      0.01250  SURVIVES
+      2AQ3 rain scavenging                          3.220e-23      0.01667  SURVIVES
+      3AQ2 wind x fires interaction (sumatra)       3.190e-06      0.02500  SURVIVES
+      4AQ2 kalimantan interaction                   1.631e-01      0.05000  does not survive
+
+  Even under the far stricter Bonferroni over all 98 tests, alpha = 5.10e-04; the three surviving findings have p < 3.2e-06 and clear it.

@@ -1,0 +1,80 @@
+---
+title: "Can we warn a school about haze two days ahead?"
+subtitle: "A planning aid, not a cancel rule"
+jupyter: haze-early-warning
+format:
+  revealjs:
+    theme: [default, slides.scss]
+    slide-number: true
+    width: 1280
+    height: 720
+    margin: 0.06
+    toc: false
+---
+
+```{python}
+#| include: false
+from _numbers import V, S, SRC, f1, f3, n, src
+```
+
+## The answer first
+
+::: {.big}
+Use the forecast as a **probability-based planning aid**, not an automatic cancel rule.
+:::
+
+- It ranks **seasons** well: 2026 AUC `{python} f3(V["auc_holdout_model"])` over the year.
+- It cannot rank **days** inside a season: AUC `{python} f3(V["auc_sep_model"])` inside September (0.5 = coin toss).
+
+## Why it matters
+
+- PSI above 100 is the **unhealthy** band; schools cut outdoor activity.
+- Two days' notice would let a school move a sports day or trip in time.
+- Question: can free, public data give that notice?
+
+## The data: `{python} V["episodes"]` events, not `{python} V["exceed_days"]`
+
+![](figures/02_episode_timeline.png){.r-stretch fig-align="center"}
+
+::: {.small style="font-size:0.42em"}
+Data: NEA via data.gov.sg (Singapore Open Data Licence v1.0) · NASA FIRMS · [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); contains modified Copernicus Climate Change Service information 2026 · NOAA CPC and NOAA/OAR/PSL. No source endorses this work.
+:::
+
+## Fires drive PM2.5, with a short delay
+
+![](figures/03_fire_pm25_lag.png){.r-stretch fig-align="center"}
+
+## Wind matters only when fires are burning
+
+![](figures/04_wind_crossover.png){.r-stretch fig-align="center"}
+
+## Two days ahead, today's air is nearly as good
+
+![](figures/05_two_day_auc.png){.r-stretch fig-align="center"}
+
+## As a cancel rule it does not pay
+
+![](figures/06_cost_ratio_tradeoff.png){.r-stretch fig-align="center"}
+
+::: {.small}
+`{python} V["ozone_onsets"]` of the `{python} V["onsets_total"]` onsets were ozone, not smoke (post-hoc audit). The cost ratio r is hypothetical.
+:::
+
+## The sealed 2026 test: right season, wrong days
+
+![](figures/08_calendar_effect.png){.r-stretch fig-align="center"}
+
+::: {.small}
+Across 2026 the calendar-only baseline scores `{python} f3(V["auc_holdout_clim"])`, above the model's `{python} f3(V["auc_holdout_model"])`.
+:::
+
+## What to tell a school
+
+- **Plan for September**: the seasonal risk is real and visible months ahead.
+- **Watch the probability; don't automate the cancel.** The rule flagged `{python} V["sep_flagged_r20"]` of `{python} V["sep_days"]` September days.
+- **Limits:** `{python} V["episodes"]` episodes, `{python} V["onsets_total"]` onsets, one sealed season; PSI can be pushed up by ozone.
+- **Explore it:** [interactive dashboard](dashboard.html) with a planning explorer, cost-ratio slider and 2026 replay.
+
+::: {.small}
+Every number is read from `data/headline_numbers.json`, checked against the final run logs.
+:::

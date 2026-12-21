@@ -1,0 +1,82 @@
+==============================================================================
+Q1. DOES THE MODEL WORK ON EPISODE ONSET, OR ONLY MID-EPISODE?
+==============================================================================
+  test events 21 in 8 episodes:
+    onset days (first of an episode) : 8
+    continuation days                : 13
+
+  task                                        model AUC  persistence
+  all event days vs quiet                         0.871        0.670
+  ONSET days vs quiet (continuations removed)      0.676        0.485
+
+  mean predicted probability:
+    quiet days               0.0061  (n=3340)
+    onset days               0.0549  (n=8)
+    continuation days        0.3902  (n=13)
+
+  >>> HIGH: Model is much weaker on episode onset
+      AUC falls from 0.871 (all event days) to 0.676 on onset. The model is substantially recognising that it is ALREADY inside an episode. Step 8 must report onset skill separately, because onset is the decision a school actually faces.
+
+==============================================================================
+Q2. ABLATION — is persistence doing all the work?
+==============================================================================
+  feature set                  k     AUC     Brier   vs full
+  FULL (all candidates)       12   0.871   0.00484    +0.000
+  without fire terms           9   0.852   0.00521    -0.019
+  without wind/transport       8   0.863   0.00478    -0.009
+  without persistence         10   0.843   0.00540    -0.028
+  persistence ONLY             2   0.883   0.00517    +0.012
+  fires ONLY                   4   0.850   0.00506    -0.021
+
+  If 'persistence ONLY' is close to FULL, the physical terms are
+  decoration. If 'without fire terms' drops materially, the fire
+  data is load-bearing and the project premise holds.
+
+==============================================================================
+Q3. IS THE PREDICTED-PROBABILITY DISTRIBUTION USABLE FOR A
+    THRESHOLD RULE? (Step 8 depends on this)
+==============================================================================
+  predicted probability percentiles:
+    p50       0.00078
+    p90       0.01148
+    p95       0.02282
+    p99       0.11555
+    p99.5     0.26931
+    p100      0.86609
+
+   threshold  flagged days  caught  missed  false alarms  precision   recall
+        0.02           209      15       6           194       7.2%    71.4%
+        0.05            76      13       8            63      17.1%    61.9%
+        0.10            43      11      10            32      25.6%    52.4%
+        0.20            20       9      12            11      45.0%    42.9%
+        0.40            11       6      15             5      54.5%    28.6%
+
+  A usable rule needs thresholds that trade off smoothly. If
+  every threshold gives either everything or nothing, the
+  decision layer has nothing to tune.
+
+==============================================================================
+Q4. PROJECT-WIDE MULTIPLICITY
+==============================================================================
+  family                              tests   handling
+  Step 3 wind pre-registration            4   Holm-corrected within family
+  Step 5 CCF lag search                  66   reported; isolated hits called out
+  Step 5 joint lag model                  8   reported in full
+  Step 6 Model E coefficients            14   all reported, signs declared
+  Step 6 ablation / robustness            6   all reported
+  TOTAL                                  98
+
+  expected false positives at alpha=0.05 if all were null: 4.9
+  Our headline results sit far below that threshold:
+    fires_sumatra     p = 2.5e-26
+    fires_kalimantan  p = 2.3e-06
+    fxa_sumatra       p = 3.2e-06  (HAC, not naive)
+  A Bonferroni correction across ALL 98 tests would set the
+  threshold at 5.10e-04; all three survive it. The marginal
+  results (Kalimantan's interaction, the high-lag CCF hits) do
+  not, and have been reported as nulls or artefacts throughout.
+
+==============================================================================
+PRE-STEP-8 REVIEW: 1 ISSUE(S)
+==============================================================================
+  HIGH     Model is much weaker on episode onset

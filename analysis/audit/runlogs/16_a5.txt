@@ -1,0 +1,72 @@
+
+==============================================================================
+A5.1  POOLED AUC ACROSS FOLDS IS NOT A LEGITIMATE SINGLE NUMBER
+==============================================================================
+  step6b concatenates probabilities from 10 DIFFERENT models (one per
+  fold) and computes ONE AUC. Each fold's model has its own intercept and
+  its own scaler, so the probabilities are not on a common scale. Ranking
+  across folds therefore mixes 'is this day worse than that day' with
+  'is 2019's model more confident than 2021's'.
+
+   fold year      n  events      AUC    mean p    max p
+        2016    363       4    0.955   0.00965   0.2815
+        2017    356       1    0.623   0.00328   0.0474
+        2018    362       0      n/a   0.00694   0.1004
+        2019    359      11    0.971   0.03545   0.8661
+        2020    366       0      n/a   0.00050   0.0088
+        2021    356       2    0.486   0.00064   0.0225
+        2022    344       0      n/a   0.00084   0.0089
+        2023    351       2    0.944   0.01117   0.3503
+        2024    158       0      n/a   0.00431   0.0445
+        2025    346       1    0.157   0.00202   0.0351
+
+  POOLED AUC (as reported)            0.871
+  MEAN of per-fold AUCs (n-weighted)  0.692   over 6 scorable folds
+  difference                          +0.179
+  -> both should be reported. The pooled figure is the more flattering one
+     and is the one that appeared in our summaries.
+
+==============================================================================
+A5.2  THE HOLDOUT: CLIMATOLOGY vs MODEL, AND WHAT 'AUC 0.976' MEANS
+==============================================================================
+  holdout rows 239, events 15, 2026-01-01 .. 2026-09-28
+  available prediction columns: ['p_model', 'p_strong', 'p_clim']
+     p_model        AUC 0.962   Brier 0.04226
+     p_strong       AUC 0.954   Brier 0.04432
+     p_clim         AUC 0.976   Brier 0.05268
+
+  A seasonal climatology scores AUC 0.976 on a holdout whose 15 events all
+  fall in ONE month. Ranking 'September high, rest of year low' is nearly
+  perfect when every event is in September. This is a property of the
+  holdout, not a demonstration that the calendar is a good forecaster.
+  events inside September : 15 of 15
+  AUC restricted to September only (can the model rank WITHIN the month?):
+     p_model        AUC 0.462
+     p_strong       AUC 0.441
+     p_clim         AUC 0.579
+  -> THIS is the comparison that matters operationally, and it is the one
+     our Step 9 summary did not make.
+
+==============================================================================
+A5.3  THE '28 OF 28 SEPTEMBER DAYS' CLAIM, RECHECKED
+==============================================================================
+  September rows in holdout      : 28
+  flagged at r=20 (p>=0.0476)     : 28
+  lowest model probability in Sep: 0.0677
+  actual exceedances in Sep      : 15
+  -> claim '28 of 28' is CONFIRMED; actual = 28 of 28
+
+  Does the STRONG PERSISTENCE baseline also fire on all of September?
+     persistence flagged in Sep: 24 of 28, min p 0.0222
+  -> if persistence also has no OFF state, the criticism is about the
+     THRESHOLD and the month, not about our model specifically.
+
+==============================================================================
+A5.4  CALIBRATION DRIFT — IS THE 2.3x UNDER-PREDICTION REAL OR SMALL-n?
+==============================================================================
+  training (rolling origin)    n=  372  events=  8  predicted 0.0314  observed 0.0215  ratio 0.68
+  2026 holdout                 n=   41  events=  9  predicted 0.0885  observed 0.2195  ratio 2.48
+  Jeffreys 95% CI for the holdout observed rate: [0.115, 0.362]
+  predicted 0.0885 — OUTSIDE the interval
+  -> the drift is statistically real, not an artefact of thin data, but it
+     rests on ONE season and must be described as such.

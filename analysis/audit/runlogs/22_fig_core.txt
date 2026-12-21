@@ -1,0 +1,11 @@
+  ok   fig1_distributions
+  ok   fig2_seasonality
+  ok   fig3_ccf
+  ok   fig4_episodes
+  ok   fig5_coefficients
+  ok   fig7_events_per_fold
+  ok   fig16_onset_contamination
+  ok   fig17_within_month
+  ok   fig18_crossover
+  ok   fig19_hac_sensitivity
+  ok   fig20_october

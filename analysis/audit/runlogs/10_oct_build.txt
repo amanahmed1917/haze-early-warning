@@ -1,0 +1,46 @@
+==============================================================================
+OCTOBER 2026 EXTENSION — BUILD
+==============================================================================
+
+  SEAM CHECK — 11 overlapping days with the frozen record
+    psi_max_regional       max abs diff 0.0000  exact on 100.0% of days
+    pm25_mean_regional     max abs diff 0.0500  exact on 81.8% of days
+  new NEA days: 27  2026-10-01 .. 2026-10-27
+
+  weather: 39 days built, 85/85 columns reproduced
+    SEAM CHECK max abs diff on 10 COMPLETE overlap days: 0.00000  (partial boundary days dropped)
+    weather extended to 2026-10-27
+
+  rebuilding the static non-vegetation mask (same procedure as 2026)
+  validation set: 14,271 labelled SP detections, 1,211 non-vegetation (8.49%)
+     cell  minN  frac   cells    prec  recall      kept   vs true      bias    F0.5
+    0.020     2   0.5     230   90.3%   57.6%                       +3.35%   0.811
+    0.020     3   0.5     182   90.3%   57.6%                       +3.36%   0.811
+    0.020     5   0.5     138   90.3%   57.6%                       +3.36%   0.811
+    0.020    10   0.5      76   90.5%   57.2%                       +3.41%   0.811
+    0.010     2   0.5     384   89.7%   58.2%                       +3.25%   0.809
+    0.010     3   0.5     288   89.7%   58.1%                       +3.26%   0.809
+    0.010     5   0.5     157   89.7%   58.1%                       +3.27%   0.809
+    0.010    10   0.5      92   89.8%   57.4%                       +3.35%   0.807
+
+  chosen: cell 0.02 deg, min 2 detections, >50% non-vegetation
+          F0.5 0.811, precision 90.3%, recall 57.6%, residual count bias +3.35%
+    deg 0.02 (was 0.02), cells 230 (was 230), precision 0.9030 (was 0.9030)
+  observation quality over 38 days:
+    observed         35
+    partial_day       1
+    partial_night     1
+    outage            1
+  blanked (not 'observed'): 3 days
+  [n/a ] documented outage 2022-07-27 .. 2022-08-10 lies outside this date range — not a valid check here
+  longest blanked runs:
+    2026-09-20 .. 2026-09-20    1 day(s)
+    2026-10-13 .. 2026-10-13    1 day(s)
+    2026-10-20 .. 2026-10-20    1 day(s)
+    SEAM CHECK fires, 11 overlap days, max abs diff 0.00
+    fires extended to 2026-10-27; October observed days: 25/27
+
+  extended panel (4593, 97), 2014-04-01 .. 2026-10-27
+  October rows: 27
+
+BUILD COMPLETE

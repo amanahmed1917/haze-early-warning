@@ -1,0 +1,49 @@
+=== START 01_build_panel 12:46:25
+=== END   01_build_panel rc=0 2s
+=== START 02_panel_audit 12:46:27
+=== END   02_panel_audit rc=0 1s
+=== START 03_step6a 12:46:28
+=== END   03_step6a rc=0 3s
+=== START 04_step6b 12:46:31
+=== END   04_step6b rc=0 35s
+=== START 05_step6b_val2 12:47:06
+=== END   05_step6b_val2 rc=0 238s
+=== START 06_pre_step8 12:51:04
+=== END   06_pre_step8 rc=1 56s
+=== START 07_step7 12:52:00
+=== RESTART from 06 12:53:44
+=== START 06_pre_step8 12:53:47
+=== END   06_pre_step8 rc=0 73s
+=== START 07_step7 12:55:00
+=== END   07_step7 rc=0 6106s
+=== START 08_step8 14:36:46
+=== END   08_step8 rc=0 61s
+=== START 09_step9 14:37:47
+=== END   09_step9 rc=0 25s
+=== START 10_oct_build 14:38:12
+=== END   10_oct_build rc=0 19s
+=== START 11_oct_score 14:38:31
+=== END   11_oct_score rc=0 14s
+=== START 12_a1 14:38:45
+=== END   12_a1 rc=0 1s
+=== START 13_a2 14:38:46
+=== END   13_a2 rc=0 8s
+=== START 14_a3 14:38:54
+=== END   14_a3 rc=0 11s
+=== START 15_a4 14:39:05
+=== END   15_a4 rc=0 8s
+=== START 16_a5 14:39:13
+=== END   16_a5 rc=0 3s
+=== START 17_fig_step5 14:39:16
+=== END   17_fig_step5 rc=0 65s
+=== START 18_fig_step6 14:40:21
+=== END   18_fig_step6 rc=0 37s
+=== START 19_fig_step7 14:40:58
+=== END   19_fig_step7 rc=0 7s
+=== START 20_fig_step8 14:41:05
+=== END   20_fig_step8 rc=0 23s
+=== START 21_fig_step9 14:41:28
+=== END   21_fig_step9 rc=0 2s
+=== START 22_fig_core 14:41:30
+=== END   22_fig_core rc=0 64s
+=== ALL DONE 14:42:34

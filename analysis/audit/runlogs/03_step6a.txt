@@ -1,0 +1,115 @@
+==============================================================================
+STEP 6a — MODEL E: WHY HAZE HAPPENS (AQ1, AQ3)
+==============================================================================
+  Specification pre-registered in audit/PREREGISTRATION_step6.md
+  Response: log PM2.5 on day t. NO lagged response by design.
+  Training split only; the 2026 holdout is not touched in Step 6.
+
+  n = 3,998   2014-04-01 .. 2025-12-28
+  R2 = 0.4843
+
+  COEFFICIENTS (HAC(14) throughout)
+  term                        coef   HAC se       t       HAC p   sign
+  const                     2.3906   0.0500   47.78   0.000e+00         
+  fires_sumatra_s6          0.0907   0.0082   11.07   4.295e-28     + ok
+  fires_kalimantan_s6       0.0324   0.0070    4.65   3.434e-06     + ok
+  align_sumatra_s6         -0.2069   0.0469   -4.41   1.077e-05         
+  fxa_sumatra_s6            0.0734   0.0146    5.02   5.511e-07     + ok
+  align_kalimantan_s6      -0.0753   0.0316   -2.38   1.732e-02         
+  fxa_kalimantan_s6         0.0134   0.0096    1.39   1.631e-01     + ok
+  sg_rain                  -0.0769   0.0078   -9.80   1.921e-22     - ok
+  sg_windspeed             -0.0930   0.0087  -10.65   4.022e-26     - ok
+  sg_blh                    0.4830   0.1068    4.52   6.335e-06     - NO
+  doy_sin1                  0.0262   0.0185    1.42   1.568e-01         
+  doy_cos1                  0.0145   0.0197    0.74   4.609e-01         
+  doy_sin2                 -0.0302   0.0183   -1.65   9.856e-02         
+  doy_cos2                 -0.0779   0.0164   -4.75   2.140e-06         
+  oni                       0.0467   0.0161    2.90   3.763e-03     + ok
+
+==============================================================================
+AQ2 — DOES WIND DIRECTION MATTER MORE WHEN FIRES ARE BURNING?
+==============================================================================
+
+  SUMATRA: d(logPM2.5)/d(align) = -0.2069 +0.0734 x log1p(fires)   [interaction p = 5.511e-07]
+    crosses zero at 16 fires/day
+          0 fires/day -> effect -0.2069
+         10 fires/day -> effect -0.0310
+        100 fires/day -> effect +0.1317
+      1,000 fires/day -> effect +0.3000
+
+  KALIMANTAN: d(logPM2.5)/d(align) = -0.0753 +0.0134 x log1p(fires)   [interaction p = 1.631e-01]
+    crosses zero at 276 fires/day
+          0 fires/day -> effect -0.0753
+         10 fires/day -> effect -0.0432
+        100 fires/day -> effect -0.0135
+      1,000 fires/day -> effect +0.0172
+
+==============================================================================
+DIAGNOSTICS (all mandatory per pre-registration §4)
+==============================================================================
+
+  1. VARIANCE INFLATION FACTORS
+     fires_sumatra_s6          2.47
+     fires_kalimantan_s6       3.00
+     align_sumatra_s6          7.81
+     fxa_sumatra_s6            6.54
+     align_kalimantan_s6       5.27
+     fxa_kalimantan_s6         4.95
+     sg_rain                   1.56
+     sg_windspeed              3.68
+     sg_blh                    4.33
+     doy_sin1                  1.93
+     doy_cos1                  2.59
+     doy_sin2                  1.55
+     doy_cos2                  1.37
+     oni                       1.26
+     worst VIF 7.81 — ACCEPTABLE
+
+  2. BREUSCH-GODFREY — residual serial correlation
+src/step6a_regression.py:108: FutureWarning: acorr_breusch_godfrey currently returns a plain tuple whose length depends on the store argument. In release 0.16 or after July 2027, whichever is later, the default behavior will switch to always returning an LMTestResult NamedTuple. Set result_object=True to switch now, or result_object=False to keep the current behavior and silence this warning.
+  lm, lmp, f, fp = acorr_breusch_godfrey(ols, nlags=lag)
+     lags 1-1   LM =   1521.64   p = 0.000e+00
+     lags 1-7   LM =   1617.29   p = 0.000e+00
+     lags 1-14  LM =   1636.63   p = 0.000e+00
+     Serial correlation is EXPECTED and is why HAC is the default,
+     not a fallback. A rejection here is a finding, not a failure:
+     it tells us naive OLS p-values are not usable.
+
+  3. NAIVE OLS vs HAC STANDARD ERRORS
+     term                    naive se    HAC se   ratio     naive p       HAC p
+     fires_sumatra_s6          0.0043    0.0082    1.90   1.563e-93   4.295e-28
+     fxa_sumatra_s6            0.0069    0.0146    2.11   8.244e-26   5.511e-07
+     fires_kalimantan_s6       0.0042    0.0070    1.65   1.985e-14   3.434e-06
+     fxa_kalimantan_s6         0.0059    0.0096    1.62   2.366e-02   1.631e-01
+     sg_rain                   0.0062    0.0078    1.27   4.852e-35   1.921e-22
+     HAC errors are 1.77x the naive ones on average. Reporting naive p-values would overstate every result.
+
+  4. BREUSCH-PAGAN — heteroskedasticity
+     LM = 262.95, p = 5.975e-48  (present) — HAC is robust to it as well as to autocorrelation
+
+  5. RESIDUAL STRUCTURE
+     mean -9.88e-16  sd 0.3064  skew +0.442  kurtosis +1.148
+     residual ACF at lags 1,2,7,14,30: +0.615  +0.435  +0.266  +0.213  +0.180
+     R2 0.4843   adj R2 0.4825   n 3,998
+
+  6. INFLUENCE
+     Cook's D threshold 4/n = 0.00100; 195 points exceed it (4.9%)
+     most influential days:
+       2015-10-26  D = 0.0169  resid +1.349
+       2015-10-27  D = 0.0131  resid +1.148
+       2015-09-24  D = 0.0114  resid +1.612
+       2015-10-24  D = 0.0094  resid +1.441
+       2015-10-05  D = 0.0087  resid +1.099
+       2015-10-01  D = 0.0078  resid +1.411
+       2015-09-28  D = 0.0077  resid +1.234
+       2015-09-29  D = 0.0076  resid +1.375
+     2015 holds 9.1% of rows but 24.4% of total Cook's D
+
+==============================================================================
+MANDATORY ROBUSTNESS (SPEC §8, prereg §4.6-4.7)
+==============================================================================
+  variant                             n  fires_sumatra  fires_kaliman    fxa_sumatra  fxa_kalimanta        sg_rain   sg_windspeed
+  full training record            3,998       +0.0907*       +0.0324*       +0.0734*       +0.0134        -0.0769*       -0.0930*
+  EXCLUDING 2015                  3,635       +0.0803*       +0.0257*       +0.0536*       +0.0090        -0.0724*       -0.0942*
+  response = MAX regional PM2.5 (same day)  3,998       +0.0893*       +0.0282*       +0.0720*       +0.0137        -0.0723*       -0.0919*
+  (* = p < 0.05 under HAC)

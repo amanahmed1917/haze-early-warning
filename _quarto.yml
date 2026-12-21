@@ -1,0 +1,38 @@
+project:
+  type: website
+  output-dir: _site
+  resources:
+    - slides.pdf
+  render:
+    - index.qmd
+    - report.qmd
+    - slides.qmd
+    - dashboard.qmd
+
+website:
+  title: "Haze early warning"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: report.qmd
+        text: Report
+      - href: slides.qmd
+        text: Slides
+      - href: dashboard.qmd
+        text: Dashboard
+  page-footer:
+    center: |
+      Originated as SMU IS630 coursework. Contains information from NEA's Historical 24-hr PSI and Historical 1-hr PM2.5 datasets, made available under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence).
+      Fire detections: NASA FIRMS. [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0; aggregated to daily values). Contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of it.
+      Climate indices: NOAA CPC and NOAA/OAR/PSL, Boulder, Colorado, USA (psl.noaa.gov); not subject to copyright. No data source endorses this project. See the README for details.
+
+format:
+  html:
+    theme: [cosmo, theme.scss]
+    toc: true
+    fig-align: left
+
+execute:
+  echo: false
+  warning: false

@@ -1,0 +1,135 @@
+STEP 9 — THE HOLDOUT, OPENED ONCE
+Spec frozen in audit/PREREGISTRATION_step9.md
+
+
+==============================================================================
+1. STRUCTURAL INTEGRITY
+==============================================================================
+  training rows 3,998  (2014-04-01 .. 2025-12-28),  76 events
+  holdout  rows 240  (2026-01-01 .. 2026-09-29),  15 events
+  holdout days available 240 of 273 (33 lost to missing predictors)
+
+  FINAL MODEL (fitted on training only)
+  selected 6 of 12 candidates, C = 0.1931
+     logpm25_w0_2              +0.835
+     exceed_t                  +0.289
+     fires_sumatra_s6          +0.662
+     fires_kalimantan_s6       +0.419
+     fxa_sumatra_s6            +0.258
+     doy_cos1                  +0.321
+
+  [PASS] scaler means equal the TRAINING means exactly
+  [PASS] scaler means differ from train+holdout means (so 2026 was not included)
+      max |diff| vs train  : 0.00e+00
+      max |diff| vs pooled : 6.73e-02
+
+==============================================================================
+2. WHAT THE HOLDOUT ACTUALLY CONTAINS (h = t+2)
+==============================================================================
+  239 days, 15 exceedance days, 2 episodes:
+    2026-09-02 .. 2026-09-18   10 days
+    2026-09-24 .. 2026-09-28   5 days
+  onset days: 2  -> any onset conclusion here is
+  DESCRIPTIVE, not evidence (pre-registered).
+  event rate 6.28% vs training 1.77% (3.5x denser)
+
+==============================================================================
+3. DISCRIMINATION (h = t+2)
+==============================================================================
+  scorer                         AUC     95% CI (block boot)     Brier   log loss
+  Model C (final)              0.962          [0.901, 0.985]   0.04226    0.12610
+  strong persistence           0.954          [0.846, 0.968]   0.04432    0.14131
+  weak persistence             0.684          [0.487, 0.658]   0.05178    0.23031
+  seasonal climatology         0.976          [0.937, 1.000]   0.05268    0.16194
+
+  BY SUBSET
+    onset vs quiet          n= 226  events=  2  AUC=0.911   persistence=0.866
+    continuation vs quiet   n= 237  events= 13  AUC=0.970   persistence=0.968
+
+==============================================================================
+4. CALIBRATION ON THE HOLDOUT (h = t+2)
+==============================================================================
+  band                   n   predicted   observed    ratio
+  [0.00, 0.01)         184      0.0019     0.0000     0.00
+  [0.01, 0.05)           9      0.0286     0.0000     0.00
+  [0.05, 0.15)          25      0.0849     0.1600     1.89
+  [0.15, 0.40)          13      0.2497     0.5385     2.16
+  [0.40, 1.01)           8      0.5509     0.5000     0.91
+
+  decision-relevant band [0.01, 0.25): n=41, predicted 0.0885, observed 0.2195
+
+==============================================================================
+5. NET BENEFIT ON THE HOLDOUT (h = t+2)
+==============================================================================
+  subset            r  threshold                model NB   persistence
+  pooled            5     0.1667+0.03013 [+0.00000,+0.04188]       0.01674
+  pooled           20     0.0476+0.05628 [-0.00524,+0.09206]       0.04958
+  pooled          100     0.0099+0.06109 [-0.00192,+0.09436]       0.06029
+
+  onset             5     0.1667-0.00796  (CI not estimable)      -0.00885
+  onset            20     0.0476+0.00199  (CI not estimable)      -0.00509
+  onset           100     0.0099+0.00708  (CI not estimable)       0.00624
+                  only 2 events — no interval is meaningful here; the point estimate is descriptive only
+
+
+==============================================================================
+6. THE SP/NRT FIRE SEAM (red flag 8, tested at last)
+==============================================================================
+  fire product switches from standard processing to near-real-time
+  on 2026-07-01. If the seam mattered, performance should differ.
+  period                           n  events     Brier      AUC
+  Jan-Jun (SP product)           162       0   0.00000      nan
+  Jul-Sep (NRT product)           77      15   0.13116    0.863
+  NOTE: every holdout event falls in the NRT half, so the two
+  periods are not comparable on event-based metrics. The SP half
+  tells us only whether the model stays quiet when it should.
+  mean predicted probability: SP half 0.00149, NRT half 0.13171
+
+==============================================================================
+7. DAY BY DAY THROUGH SEPTEMBER 2026
+==============================================================================
+  What the model said each evening, two days ahead.
+
+  target day     actual   model p  persist p  r=20 call  r=100 call
+  2026-09-01               0.0725     0.0222     cancel      cancel
+  2026-09-02      ONSET    0.0893     0.0259     cancel      cancel
+  2026-09-03     EXCEED    0.1720     0.0709     cancel      cancel
+  2026-09-04               0.4583     0.2943     cancel      cancel
+  2026-09-05               0.5202     0.4235     cancel      cancel
+  2026-09-06               0.3261     0.3552     cancel      cancel
+  2026-09-07     EXCEED    0.2008     0.1547     cancel      cancel
+  2026-09-08     EXCEED    0.1535     0.1304     cancel      cancel
+  2026-09-09               0.2664     0.2073     cancel      cancel
+  2026-09-10               0.2376     0.3305     cancel      cancel
+  2026-09-11               0.1247     0.2045     cancel      cancel
+  2026-09-12     EXCEED    0.1083     0.1499     cancel      cancel
+  2026-09-13     EXCEED    0.1738     0.1164     cancel      cancel
+  2026-09-14     EXCEED    0.5681     0.4393     cancel      cancel
+  2026-09-15     EXCEED    0.7142     0.5856     cancel      cancel
+  2026-09-16               0.6880     0.5927     cancel      cancel
+  2026-09-17     EXCEED    0.4799     0.3890     cancel      cancel
+  2026-09-18     EXCEED    0.1518     0.1371     cancel      cancel
+  2026-09-19               0.3769     0.3387     cancel      cancel
+  2026-09-20               0.4836     0.3043     cancel      cancel
+  2026-09-21               0.2675     0.2283     cancel      cancel
+  2026-09-22               0.1064     0.0727     cancel      cancel
+  2026-09-23               0.0925     0.0473     cancel      cancel
+  2026-09-24      ONSET    0.0677     0.0384     cancel      cancel
+  2026-09-25     EXCEED    0.1201     0.0644     cancel      cancel
+  2026-09-26     EXCEED    0.3734     0.2461     cancel      cancel
+  2026-09-27     EXCEED    0.3880     0.3652     cancel      cancel
+  2026-09-28     EXCEED    0.4948     0.6195     cancel      cancel
+
+==============================================================================
+8. ALL HORIZONS
+==============================================================================
+    h  AUC model  AUC strong  Brier model  Brier strong
+    1      0.983       0.979      0.02931       0.03084
+    2      0.962       0.954      0.04226       0.04432
+    3      0.939       0.944      0.04496       0.04593
+
+  saved -> data/decision/holdout_predictions_h2.parquet
+
+==============================================================================
+HOLDOUT SPENT. No second run.
+==============================================================================
