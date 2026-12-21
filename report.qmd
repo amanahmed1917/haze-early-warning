@@ -83,7 +83,7 @@ Over the year, the model looks excellent (AUC `{python} f3(V["auc_holdout_model"
 
 ![](figures/08_calendar_effect.png){fig-alt="Whole-year AUC near 0.96 drops below 0.6 for every method inside September."}
 
-The rule flagged all `{python} V["sep_flagged_r20"]` of `{python} V["sep_days"]` September forecasts at r = 20. That is not success: a rule with no OFF state is not discriminating.
+The rule flagged all `{python} V["sep_flagged_r20"]` of `{python} V["sep_days"]` September forecasts at r = 20. That is not success: a rule that never says go ahead is not telling days apart.
 
 ::: {.caveat}
 **Caveat on 2026 fire data.** From 1 July 2026 the fire data comes from NASA's near-real-time product, filtered with a static mask instead of NASA's own type flag. Every 2026 holdout event falls after that switch, so its effect cannot be tested. See `data/DATA_DICTIONARY.md`.

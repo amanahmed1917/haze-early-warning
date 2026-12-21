@@ -143,14 +143,17 @@ def chart2():
     lens = [len(e) for e in eps]
     longest = max(eps, key=len)
     ax2.bar(range(1, len(eps) + 1), lens, color=TEAL, width=0.7)
-    ax2.set_xticks(range(1, len(eps) + 1), [e[0].strftime("%b\n%y") for e in eps], fontsize=12)
+    for i, n_ in enumerate(lens, start=1):
+        ax2.text(i, n_ + 0.8, str(i), ha="center", va="bottom", fontsize=12, color=COAL)
+    ax2.set_ylim(0, max(lens) + 9)
+    ax2.set_xticks(range(1, len(eps) + 1), [e[0].strftime("%b\n’%y") for e in eps], fontsize=12)
     ax2.set_ylabel("Days")
     ax2.grid(axis="x", visible=False)
-    ax2.set_title(f"The {len(eps)} episodes, by start month: days above 100 in each", loc="left",
+    ax2.set_title(f"The {len(eps)} episodes, numbered, by start month: days above 100 in each", loc="left",
                   fontsize=13.5, fontweight="bold")
     finish(fig,
            f"{V['exceed_days']} unhealthy days formed just {V['episodes']} episodes, "
-           "so there are 17 events to learn from, not 91",
+           f"so there are {V['episodes']} events to learn from, not {V['exceed_days']}",
            "Days within 3 days of each other count as one episode. The longest, starting "
            f"{longest[0].strftime('%b %Y')}, holds {len(longest)} of the {V['exceed_days']} days.",
            f"NEA via data.gov.sg; counts verified in {short(SRC['exceed_days'])} and {short(SRC['episodes'])}. "
@@ -178,10 +181,16 @@ def chart3():
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("Correlation (after prewhitening)")
     axes[0].legend(frameon=False, loc="upper right")
+    k = np.asarray(ccf["kalimantan"]["ccf"])
+    assert 0 < k[1] - max(k[0], k[2]) < 0.02, "title says Kalimantan's one-day peak is only slight"
+    for reg_ in ("sumatra", "kalimantan"):   # the subtitle says some grey bars are above the band
+        c_, hi_ = np.asarray(ccf[reg_]["ccf"])[:8], np.asarray(ccf[reg_]["hi"])[:8]
+        assert sum(c_[i] > hi_[i] for i in range(8) if i != np.argmax(c_)) >= 1
     finish(fig,
-           "PM2.5 tracks Sumatran fires on the same day and Kalimantan fires one day earlier",
-           "Bar height is the correlation between fire counts and PM2.5 at each delay, after removing each "
-           "series' own day-to-day persistence. Bars inside the grey band could be chance.",
+           "Sumatran fires track PM2.5 most strongly on the same day; Kalimantan's peak is "
+           "one day earlier, but only slightly",
+           "Bar height: correlation between fire counts and PM2.5 at each delay, after prewhitening. "
+           "Teal = strongest lag; grey bars above the band are also real, just weaker.",
            f"data/ccf_results.npy (step 5); window choice logged in {short(SRC['lag_sumatra'])}. Lags 0 to 7 of 21 shown.",
            "03_fire_pm25_lag", extra=0.04)
 
@@ -299,9 +308,9 @@ def chart6():
     ax.set_xscale("log")
     ax.set_xticks([0.5, 1, 2, 5, 10, 20, 50, 100], ["0.5", "1", "2", "5", "10", "20", "50", "100"])
     ax.set_yticks(range(0, 9))
-    ax.set_ylim(-0.3, 8.3)
+    ax.set_ylim(-0.3, 8.7)
     ax.axhline(V["onsets_total"], color=COAL, lw=1, ls="--")
-    ax.text(0.55, 7.75, f"all {V['onsets_total']} onsets", fontsize=12, color=COAL)
+    ax.text(0.55, V["onsets_total"] + 0.08, f"all {V['onsets_total']} onsets", fontsize=12, color=COAL, va="bottom")
     ax.set_xlabel("Cancelled days per year (derived: flagged days ÷ 9.2 years)")
     ax.set_ylabel(f"Episode onsets caught (of {V['onsets_total']})")
     finish(fig,
@@ -322,46 +331,80 @@ def chart6():
 def chart7():
     d = octo.copy()
     d["target"] = d.index + pd.Timedelta(days=2)
-    d = d[d.target >= "2026-08-15"]
     sep = hold[hold.index.month == 9]
     assert len(sep) == V["sep_days"] and int((sep.p_model >= R20).sum()) == V["sep_flagged_r20"]
     # October file must reproduce the sealed holdout on the shared 239 days
     # (they differ only by float rounding, ~1e-16).
     assert np.allclose(hold.p_model.values, octo.loc[hold.index, "p_model"].values, atol=1e-12, rtol=0)
-    fig, ax = plt.subplots(figsize=(W, H))
+    # Gaps: a forecast issued on day t needs fire counts for days t-2..t. If any of
+    # those days has no fire observation the row has no features and the scoring
+    # script drops it (analysis/audit/recheck/oct_score.py, dropna). Assert that
+    # this explains every missing date and no scored one.
+    issue_all = pd.date_range(octo.index.min(), octo.index.max())
+    unobs = set(daily.index[~daily.fire_observed.astype(bool)])
+    needs_gap = pd.Series([any(t - pd.Timedelta(days=j) in unobs for j in range(3)) for t in issue_all],
+                          index=issue_all)
+    assert set(issue_all[needs_gap]) == set(issue_all.difference(octo.index)), "gap rule does not explain the gaps"
+    lo, hi = pd.Timestamp("2026-08-15"), daily.index.max()
+    days = pd.date_range(lo, hi)
+    dd = d.set_index("target").reindex(days)            # NaN on unscored days: lines break, no interpolation
+    actual = (daily.loc[days, "psi_t"] > 100)
+    scored = dd.p_model.notna()
+    assert (actual[scored].astype(int).values == dd.y[scored].astype(int).values).all()
+    gap_days = days[~scored & (days <= octo.index.max() + pd.Timedelta(days=2))]
+    runs = []
+    for g in gap_days:
+        (runs[-1].append(g) if runs and (g - runs[-1][-1]).days == 1 else runs.append([g]))
+    calls = scored & (dd.p_model >= R20)
     sep_t = sep.index + pd.Timedelta(days=2)
-    ax.axvspan(sep_t.min() - pd.Timedelta(hours=12), sep_t.max() + pd.Timedelta(hours=12),
-               color=AMBER, alpha=0.08, lw=0)
-    ax.plot(d.target, d.p_strong, color=GREY, lw=1.6, label="Strong persistence")
-    ax.plot(d.target, d.p_model, color=TEAL, lw=2.4, label="Model")
+    fig, (ax, axb, axc) = plt.subplots(3, 1, figsize=(W, H + 0.9), sharex=True,
+                                       gridspec_kw=dict(height_ratios=[5, 0.8, 0.8], hspace=0.12))
+    for a in (ax, axb, axc):
+        a.axvspan(sep_t.min() - pd.Timedelta(hours=12), sep_t.max() + pd.Timedelta(hours=12),
+                  color=AMBER, alpha=0.07, lw=0)
+        for r in runs:
+            a.axvspan(r[0] - pd.Timedelta(hours=12), r[-1] + pd.Timedelta(hours=12),
+                      facecolor="white", edgecolor=LIGHT, hatch="///", lw=0, zorder=0.5)
+        a.axvline(pd.Timestamp("2026-10-01") - pd.Timedelta(hours=12), color=COAL, lw=0.9)
+        a.grid(axis="x", visible=False)
+    ax.plot(days, dd.p_strong, color=GREY, lw=1.6, label="Strong persistence")
+    ax.plot(days, dd.p_model, color=TEAL, lw=2.4, label="Model")
     ax.axhline(R20, color=COAL, lw=1, ls="--")
-    ax.text(pd.Timestamp("2026-10-17"), R20 + 0.02, "cancel line, r = 20", fontsize=12, color=COAL)
-    ev = d[d.y == 1]
-    ax.scatter(ev.target, np.full(len(ev), 1.02), marker="|", s=200, lw=2.5, color=SLATE,
-               label="Actual PSI > 100")
-    calls = d.p_model >= R20
-    ax.scatter(d.target[calls], np.full(calls.sum(), -0.07), marker="s", s=26, color=TEAL,
-               label="Rule says cancel (r = 20)")
-    ax.text(sep_t.min() + pd.Timedelta(days=1), 0.86,
-            f"⚠ No OFF state: cancel on all\n{V['sep_flagged_r20']} of {V['sep_days']} September forecasts",
-            fontsize=12.5, color=AMBER, fontweight="bold")
-    ax.axvline(pd.Timestamp("2026-10-01"), color=GREY, lw=0.8)
-    ax.text(pd.Timestamp("2026-10-01"), -0.165, "sealed holdout ends | October extension",
-            fontsize=12, color=COAL, ha="center")
-    ax.set_ylim(-0.2, 1.07)
+    ax.text(hi, R20 + 0.02, "cancel line, r = 20", fontsize=12, color=COAL, ha="right", va="bottom",
+            bbox=dict(facecolor="white", edgecolor="none", pad=1), zorder=4)
+    for r in runs:
+        mid = r[0] + (r[-1] - r[0]) / 2
+        ax.text(mid, 0.5, "no scored forecast", rotation=90, ha="center", va="center", fontsize=12,
+                color=COAL, bbox=dict(facecolor="white", edgecolor="none", pad=1))
+    ax.text(sep_t.min() + pd.Timedelta(days=1), 0.99,
+            f"The rule never says go ahead:\ncancel on all {V['sep_flagged_r20']} of {V['sep_days']}\n"
+            "forecasts issued in September", fontsize=12, color=AMBER, fontweight="bold", va="top")
+    div = pd.Timestamp("2026-10-01") - pd.Timedelta(hours=12)
+    ax.text(div - pd.Timedelta(days=1), 1.04, "Sealed holdout", ha="right", va="bottom", fontsize=12.5,
+            color=SLATE, fontweight="bold")
+    ax.text(div + pd.Timedelta(days=1), 1.04, "October extension\n(scored afterwards)", ha="left",
+            va="bottom", fontsize=12.5, color=SLATE, fontweight="bold")
+    ax.set_ylim(0, 1.03)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax.set_ylabel("Probability PSI > 100 two days ahead")
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, 0.78))
-    ax.grid(axis="x", visible=False)
+    ax.set_ylabel("Probability PSI > 100\ntwo days ahead")
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0.0, 0.8))
+    for a, mask, lab, col in [(axb, actual, "Actual PSI > 100", SLATE),
+                              (axc, calls, "Rule says cancel\n(r = 20)", TEAL)]:
+        a.bar(days[mask.values], 0.7, bottom=0.15, width=0.75, color=col, zorder=3)
+        a.set_ylim(0, 1)
+        a.set_yticks([0.5], [lab])
+        a.grid(axis="y", visible=False)
+        a.spines["left"].set_visible(False)
+    axc.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+    axc.set_xlim(lo - pd.Timedelta(days=1), hi + pd.Timedelta(days=1))
     finish(fig,
            f"The rule called cancel for all {V['sep_flagged_r20']} of {V['sep_days']} September 2026 "
            "forecasts: it ranked the season, not the days",
-           "Lines: probability issued two days before each date. Ticks at top: days that actually went "
-           "above PSI 100. Squares at bottom: days the r = 20 rule would cancel (r is hypothetical).",
+           "Lines: probability issued two days before each date. Strips: days that went above PSI 100, and "
+           "days the r = 20 rule would cancel (r is hypothetical). Hatched: fire data missing, so no forecast.",
            f"data/october_predictions_h2.parquet (holdout + October extension); {short(SRC['sep_flagged_r20'])}. "
            "Every holdout event falls after the 1 Jul 2026 fire-product switch.",
-           "07_holdout_2026_timeline")
+           "07_holdout_2026_timeline", extra=0.07, left=0.19)
 
 
 # =============================================================================
@@ -381,9 +424,10 @@ def chart8():
                     arrowprops=dict(arrowstyle="-|>", color=c, lw=2, mutation_scale=18))
         ax.scatter([w], [i], s=120, facecolor="white", edgecolor=c, lw=2, zorder=3)
         ax.scatter([s], [i], s=120, color=c, zorder=3)
-        ax.text(w + 0.012, i - 0.22, f"{w:.3f}", fontsize=12.5, color=COAL)
-        ax.text(s - 0.012, i - 0.22, f"{s:.3f}", fontsize=12.5, color=SLATE, ha="right",
+        ax.text(w, i - 0.17, f"{w:.3f}", fontsize=12.5, color=COAL, ha="center", va="bottom")
+        ax.text(s, i - 0.17, f"{s:.3f}", fontsize=12.5, color=SLATE, ha="center", va="bottom",
                 fontweight="bold")
+    assert len(sep) == V["sep_days"] and int(sep.y.sum()) == V["holdout_events_in_sep"] == V["holdout_events"]
     ax.axvline(0.5, color=COAL, lw=1, ls="--")
     ax.text(0.505, 2.45, "coin toss", fontsize=12, color=COAL)
     ax.set_yticks(range(3), [r[0] for r in rows])
@@ -395,6 +439,7 @@ def chart8():
     finish(fig,
            f"Over 2026 the model scores AUC {V['auc_holdout_model']:.3f}; inside September, "
            f"where decisions are made, {V['auc_sep_model']:.3f}, below the calendar's {V['auc_sep_clim']:.3f}",
+           f"September: {len(sep)} days, {int(sep.y.sum())} events. "
            f"All {V['holdout_events']} holdout events fell in September, so 'September is risky' wins the "
            "whole-year score. Inside the month, no method can tell which days will be bad.",
            f"data/holdout_predictions_h2.parquet ({V['holdout_days']} days); "
@@ -426,7 +471,7 @@ def chart9():
     ax.grid(axis="x", visible=False)
     finish(fig,
            f"{V['ozone_onsets']} of the {V['onsets_total']} haze 'onsets' were ozone, not smoke: "
-           "no region's PM2.5 reached 40 µg/m³",
+           f"for those {V['ozone_onsets']}, no region's PM2.5 reached 40 µg/m³",
            "Each bar is the first day of an episode in 2016 to 2025. All went above PSI 100, but grey bars "
            "had low PM2.5, so ozone pushed PSI up. A fire-and-wind model cannot predict those.",
            f"Found in a post-hoc audit ({short(SRC['ozone_onsets'])}); rule: no region's PM2.5 reached "
@@ -459,6 +504,21 @@ def chart10():
            "10_bayes_smoke_regime")
 
 
+def contact_sheet():
+    """All ten charts on one page, for review (figures/contact_sheet.png)."""
+    import matplotlib.image as mpimg
+    files = sorted(p for p in FIG.glob("[01][0-9]_*.png"))
+    assert len(files) == 10
+    fig, axes = plt.subplots(5, 2, figsize=(16, 26))
+    for ax, p in zip(axes.flat, files):
+        ax.imshow(mpimg.imread(p))
+        ax.set_axis_off()
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.995, bottom=0.005, wspace=0.03, hspace=0.03)
+    fig.savefig(FIG / "contact_sheet.png", dpi=110)
+    plt.close(fig)
+    print("saved figures/contact_sheet.png")
+
+
 if __name__ == "__main__":
-    for f in (chart1, chart2, chart3, chart4, chart5, chart6, chart7, chart8, chart9, chart10):
+    for f in (chart1, chart2, chart3, chart4, chart5, chart6, chart7, chart8, chart9, chart10, contact_sheet):
         f()
